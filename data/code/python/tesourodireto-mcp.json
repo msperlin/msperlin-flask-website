@@ -4,10 +4,10 @@
     "link": "https://github.com/msperlin/tesourodireto-mcp",
     "github_link": "https://github.com/msperlin/tesourodireto-mcp",
     "pypi_link": "https://pypi.org/project/tesourodireto-mcp/",
-    "number_of_downloads": 139,
-    "downloads_last_month": 139,
-    "total_downloads": 139,
-    "updated_at": "2026-11-15 08:43:03",
+    "number_of_downloads": 152,
+    "downloads_last_month": 152,
+    "total_downloads": 152,
+    "updated_at": "2026-11-22 09:12:28",
     "github_repo": "msperlin/tesourodireto-mcp",
     "github_stars": 4,
     "github_forks": 1,
@@ -24,8 +24,8 @@
     "history": [
         {
             "date": "2026-11",
-            "downloads_last_month": 139,
-            "total_downloads": 139
+            "downloads_last_month": 152,
+            "total_downloads": 152
         }
     ]
 }
