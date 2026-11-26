@@ -34,9 +34,34 @@
     function applyTheme(theme) {
         root.setAttribute('data-theme', theme);
         syncThemeChrome(theme);
-        // Charts follow the theme.
+        // Rebuild with the new colours but never replay the entrance animation.
         destroyCharts();
-        renderCharts();
+        renderCharts({ animate: false });
+    }
+
+    /* --------------------------------------------------------- Header state */
+    // Raise the sticky header once the page scrolls, so it reads as a layer
+    // above the content instead of blending into it.
+    function initHeaderElevation() {
+        var header = document.querySelector('header');
+        if (!header) { return; }
+
+        var ticking = false;
+
+        function update() {
+            var y = window.scrollY || window.pageYOffset || 0;
+            header.classList.toggle('is-scrolled', y > 8);
+            ticking = false;
+        }
+
+        function requestUpdate() {
+            if (ticking) { return; }
+            ticking = true;
+            window.requestAnimationFrame(update);
+        }
+
+        update();
+        window.addEventListener('scroll', requestUpdate, { passive: true });
     }
 
     /* ------------------------------------------------------- Navigation */
@@ -420,6 +445,14 @@
     /* --------------------------------------------------------------- Charts */
     var charts = {};
     var palette = ['#1d4ed8', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#ef4444'];
+    var chartMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function chartAnimation() {
+        if (chartMotionQuery.matches) {
+            return false;
+        }
+        return { duration: 300, easing: 'easeOutQuart' };
+    }
 
     function destroyCharts() {
         Object.keys(charts).forEach(function (id) {
@@ -431,7 +464,7 @@
         });
     }
 
-    function themedConfig(cfg) {
+    function themedConfig(cfg, animate) {
         var dark = isDark();
         var accent = dark ? '#82aaff' : '#1d4ed8';
         var accent2 = dark ? '#6ea0ff' : '#3b82f6';
@@ -439,6 +472,9 @@
         var tick = dark ? '#9fb0ca' : '#56617a';
 
         cfg.options = cfg.options || {};
+        cfg.options.animation = animate === false
+            ? false
+            : (cfg.options.animation || chartAnimation());
         cfg.options.responsive = true;
         cfg.options.maintainAspectRatio = false;
         cfg.options.plugins = cfg.options.plugins || {};
@@ -483,7 +519,8 @@
         return cfg;
     }
 
-    function renderCharts() {
+    function renderCharts(options) {
+        var animate = !options || options.animate !== false;
         if (typeof Chart === 'undefined') { return; }
         Chart.defaults.font.family = "'Inter', sans-serif";
         Chart.defaults.font.size = 12;
@@ -499,7 +536,7 @@
                 return;
             }
 
-            charts[canvas.id] = new Chart(canvas, themedConfig(cfg));
+            charts[canvas.id] = new Chart(canvas, themedConfig(cfg, animate));
             canvas.dataset.done = '1';
         });
     }
@@ -691,6 +728,7 @@
     /* ----------------------------------------------------------- Bootstrap */
     function init() {
         syncThemeChrome(currentTheme());
+        initHeaderElevation();
         stagger();
         observeReveals();
         initPubFilter();

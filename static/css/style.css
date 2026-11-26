@@ -65,6 +65,15 @@
     --radius-sm: 9px;
     --container: 1080px;
     --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --dur-fast: 140ms;
+    --dur-ui: 200ms;
+    --dur-panel: 260ms;
+    --dur-enter: 520ms;
+    --header-bg-scrolled: rgba(255, 255, 255, 0.94);
+    --header-shadow: 0 1px 0 var(--border), 0 10px 28px rgba(15, 23, 42, 0.07);
     color-scheme: light;
 }
 
@@ -80,6 +89,8 @@
     --accent-soft: rgba(130, 170, 255, 0.14);
     --accent-contrast: #0a0f1c;
     --header-bg: rgba(10, 15, 28, 0.78);
+    --header-bg-scrolled: rgba(10, 15, 28, 0.92);
+    --header-shadow: 0 1px 0 var(--border), 0 12px 30px rgba(0, 0, 0, 0.4);
     --tag-bg: #182338;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
@@ -195,6 +206,19 @@ h2::after {
     background: var(--accent);
 }
 
+/* Draw the accent rule in after its section reveals. */
+@media (prefers-reduced-motion: no-preference) {
+    .js .reveal h2::after {
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform 0.5s var(--ease-out) 90ms;
+    }
+
+    .js .reveal.is-visible h2::after {
+        transform: scaleX(1);
+    }
+}
+
 /* Year/group headings that sit below the page title without the heavy rule. */
 h2.year-heading {
     font-size: 1.32rem;
@@ -277,6 +301,13 @@ header {
     backdrop-filter: saturate(180%) blur(14px);
     -webkit-backdrop-filter: saturate(180%) blur(14px);
     border-bottom: 1px solid var(--border);
+    transition: background-color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out),
+        border-color 0.25s var(--ease-out);
+}
+
+header.is-scrolled {
+    background: var(--header-bg-scrolled);
+    box-shadow: var(--header-shadow);
 }
 
 .header-inner {
@@ -419,8 +450,10 @@ nav a[aria-current="page"] {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transform: translateY(-6px);
-    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0.2s;
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top left;
+    transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out),
+        visibility var(--dur-ui);
     z-index: 100;
 }
 
@@ -466,7 +499,7 @@ nav a[aria-current="page"] {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
 }
 
 /* Theme toggle & nav toggle */
@@ -484,7 +517,8 @@ nav a[aria-current="page"] {
     background: var(--surface);
     color: var(--text-muted);
     cursor: pointer;
-    transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+    transition: background-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out),
+        border-color var(--dur-ui) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .theme-toggle:hover,
@@ -500,16 +534,35 @@ nav a[aria-current="page"] {
     height: 18px;
 }
 
+.theme-toggle {
+    position: relative;
+}
+
+.theme-toggle svg {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    transition: opacity var(--dur-fast) var(--ease-out), transform 320ms var(--ease-out);
+}
+
+.theme-toggle .icon-sun {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+}
+
 .theme-toggle .icon-moon {
-    display: none;
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
 }
 
 [data-theme="dark"] .theme-toggle .icon-sun {
-    display: none;
+    opacity: 0;
+    transform: rotate(90deg) scale(0.6);
 }
 
 [data-theme="dark"] .theme-toggle .icon-moon {
-    display: inline-flex;
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
 }
 
 .nav-toggle {
@@ -546,11 +599,11 @@ nav a[aria-current="page"] {
     border-radius: var(--radius);
     padding: 1.35rem;
     box-shadow: var(--shadow-sm);
-    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out),
+        border-color var(--dur-ui) var(--ease-out);
 }
 
 .item-card:hover {
-    transform: translateY(-3px);
     box-shadow: var(--shadow);
     border-color: var(--accent-2);
 }
@@ -599,10 +652,21 @@ nav a[aria-current="page"] {
     border-radius: 8px;
     border: 1px solid var(--border);
     box-shadow: var(--shadow-sm);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out);
 }
 
 .book-image img {
     width: 170px;
+}
+
+/* Let covers respond to the card lift without moving the text. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .item-card:hover .publication-image img,
+    .item-card:hover .book-image img,
+    .card:hover img {
+        transform: scale(1.02);
+        box-shadow: var(--shadow);
+    }
 }
 
 .meta {
@@ -636,11 +700,10 @@ nav a[aria-current="page"] {
     padding: 16px;
     text-align: center;
     box-shadow: var(--shadow-sm);
-    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out);
 }
 
 .card:hover {
-    transform: translateY(-3px);
     box-shadow: var(--shadow);
 }
 
@@ -648,6 +711,7 @@ nav a[aria-current="page"] {
     border-radius: 8px;
     margin-bottom: 10px;
     border: 1px solid var(--border);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out);
 }
 
 /* Small icon-inline label for links */
@@ -686,6 +750,42 @@ nav a[aria-current="page"] {
     border-radius: 50%;
     border: 4px solid var(--surface);
     box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+}
+
+/* Staged hero entrance: the section itself only fades (see .hero.reveal below),
+   then the portrait and copy rise in sequence. */
+@keyframes hero-portrait-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes hero-copy-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .js .hero.is-visible .profile-photo {
+        animation: hero-portrait-in var(--dur-enter) var(--ease-out) 40ms both;
+    }
+
+    .js .hero.is-visible .bio {
+        animation: hero-copy-in var(--dur-enter) var(--ease-out) 120ms both;
+    }
 }
 
 .bio h1 {
@@ -751,13 +851,13 @@ nav a[aria-current="page"] {
     padding: 12px 26px;
     font-weight: 600;
     border-radius: 999px;
-    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), background-color 0.2s var(--ease);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out),
+        background-color var(--dur-ui) var(--ease-out);
 }
 
 .cta-button:hover {
     background: var(--accent-2);
     text-decoration: none;
-    transform: translateY(-2px);
     box-shadow: var(--shadow);
 }
 
@@ -808,11 +908,11 @@ nav a[aria-current="page"] {
     padding: 0.7rem 0.8rem;
     text-align: center;
     box-shadow: var(--shadow-sm);
-    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out),
+        border-color var(--dur-ui) var(--ease-out);
 }
 
 .stat-card:hover {
-    transform: translateY(-3px);
     box-shadow: var(--shadow);
     border-color: var(--accent-2);
 }
@@ -928,7 +1028,7 @@ nav a[aria-current="page"] {
     border-radius: 8px;
     padding: 8px 14px;
     cursor: pointer;
-    transition: background-color 0.2s var(--ease);
+    transition: background-color var(--dur-ui) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .pub-clear:hover {
@@ -1062,11 +1162,10 @@ nav a[aria-current="page"] {
     border-radius: var(--radius-sm);
     padding: 20px;
     box-shadow: var(--shadow-sm);
-    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out);
 }
 
 .service-card:hover {
-    transform: translateY(-3px);
     box-shadow: var(--shadow);
 }
 
@@ -1148,11 +1247,21 @@ body.modal-open {
     overflow: auto;
     background: rgba(10, 15, 28, 0.55);
     backdrop-filter: blur(3px);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: var(--dur-ui);
+    transition-timing-function: var(--ease-out);
 }
 
 .modal.is-open {
     display: block;
-    animation: page-in 0.2s var(--ease) both;
+    opacity: 1;
+}
+
+@starting-style {
+    .modal.is-open {
+        opacity: 0;
+    }
 }
 
 .modal-content {
@@ -1164,6 +1273,21 @@ body.modal-open {
     border-radius: var(--radius);
     box-shadow: var(--shadow-lg);
     position: relative;
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    transition: opacity var(--dur-ui) var(--ease-out), transform 0.22s var(--ease-out);
+}
+
+.modal.is-open .modal-content {
+    opacity: 1;
+    transform: none;
+}
+
+@starting-style {
+    .modal.is-open .modal-content {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
 }
 
 .close-btn {
@@ -1203,7 +1327,8 @@ body.modal-open {
     font-weight: 600;
     border-radius: 8px;
     cursor: pointer;
-    transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+    transition: background-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out),
+        border-color var(--dur-ui) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .copy-btn {
@@ -1254,20 +1379,51 @@ footer p {
    ========================================================================== */
 .reveal {
     opacity: 1;
+    translate: none;
     transform: none;
 }
 
 /* Only hide reveal elements when JS is available to reveal them. */
 .js .reveal {
     opacity: 0;
-    transform: translateY(18px);
-    transition: opacity 0.65s var(--ease), transform 0.65s var(--ease);
-    transition-delay: var(--reveal-delay, 0ms);
+    translate: 0 16px;
+}
+
+/* The hero children carry their own entrance, so don't move the section too. */
+.js .hero.reveal {
+    translate: none;
 }
 
 .js .reveal.is-visible {
-    opacity: 1;
-    transform: none;
+    animation: reveal-in 0.55s var(--ease-out) var(--reveal-delay, 0ms) both;
+}
+
+.js .hero.reveal.is-visible {
+    animation-name: hero-fade-in;
+    animation-duration: 0.4s;
+    animation-delay: 0ms;
+}
+
+@keyframes reveal-in {
+    from {
+        opacity: 0;
+        translate: 0 16px;
+    }
+
+    to {
+        opacity: 1;
+        translate: none;
+    }
+}
+
+@keyframes hero-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }
 
 /* ==========================================================================
@@ -1300,10 +1456,32 @@ footer p {
 
     .js nav > ul {
         display: none;
+        opacity: 0;
+        transform: translateY(-10px);
+        pointer-events: none;
     }
 
     body.nav-open nav > ul {
         display: flex;
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .js nav > ul {
+            transition-property: opacity, transform, display;
+            transition-duration: var(--dur-panel);
+            transition-timing-function: var(--ease-drawer);
+            transition-behavior: allow-discrete;
+        }
+
+        @starting-style {
+            body.nav-open nav > ul {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+        }
     }
 
     nav a,
@@ -1344,10 +1522,32 @@ footer p {
 
     .js .dropdown-content {
         display: none;
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
     }
 
     .dropdown.is-open > .dropdown-content {
         display: flex;
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .js .dropdown-content {
+            transition-property: opacity, transform, display;
+            transition-duration: var(--dur-ui);
+            transition-timing-function: var(--ease-out);
+            transition-behavior: allow-discrete;
+        }
+
+        @starting-style {
+            .dropdown.is-open > .dropdown-content {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+        }
     }
 
     .dropdown-content::before {
@@ -1445,7 +1645,8 @@ footer p a {
     border-radius: 10px;
     border: 1px solid transparent;
     color: var(--text-muted);
-    transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+    transition: background-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out),
+        border-color var(--dur-ui) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .search-link:hover,
@@ -1596,13 +1797,26 @@ footer p a {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow-sm);
-    transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+    transition: border-color var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out);
 }
 
 .search-result:hover {
     border-color: var(--accent-2);
-    transform: translateY(-2px);
     text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .item-card:hover,
+    .card:hover,
+    .stat-card:hover,
+    .service-card:hover {
+        transform: translateY(-3px);
+    }
+
+    .cta-button:hover,
+    .search-result:hover {
+        transform: translateY(-2px);
+    }
 }
 
 .search-result h2 {
@@ -1785,6 +1999,11 @@ footer p a {
 
     .js .reveal {
         opacity: 1 !important;
+        translate: none !important;
+        transform: none !important;
+    }
+
+    .js .reveal h2::after {
         transform: none !important;
     }
 }
@@ -1902,7 +2121,8 @@ a.tag-pill:hover {
     white-space: normal;
     overflow-wrap: anywhere;
     text-align: left;
-    transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background-color 0.2s var(--ease);
+    transition: border-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out),
+        background-color var(--dur-ui) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .install-btn:hover {
@@ -2031,6 +2251,20 @@ a.tag-pill:hover {
 }
 
 /* ==========================================================================
+   Press feedback
+   ========================================================================== */
+.cta-button:active,
+.copy-btn:active,
+.cite-btn:active,
+.install-btn:active,
+.pub-clear:active,
+.theme-toggle:active,
+.nav-toggle:active,
+.search-link:active {
+    transform: scale(0.97);
+}
+
+/* ==========================================================================
    Accessibility: reduced motion
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
@@ -2044,12 +2278,80 @@ a.tag-pill:hover {
     *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
     }
 
     .js .reveal {
         opacity: 1;
+        translate: none;
         transform: none;
+        transition: none;
+    }
+
+    .js .hero.is-visible .profile-photo,
+    .js .hero.is-visible .bio {
+        animation: none !important;
+    }
+
+    .theme-toggle svg {
+        transform: none !important;
+    }
+
+    /* Keep colour/opacity feedback; drop movement and layout transitions. */
+    a,
+    button,
+    .item-card,
+    .card,
+    .stat-card,
+    .service-card,
+    .search-result,
+    .dropdown-content,
+    .dropdown-caret,
+    .modal,
+    .modal-content,
+    .theme-toggle svg,
+    .skip-link,
+    .stars-inner,
+    .tag-pill,
+    .bio .links a {
+        transition-property: opacity, color, background-color, border-color, box-shadow;
+        transition-duration: 120ms !important;
+        transition-timing-function: var(--ease-out) !important;
+    }
+
+    .mcp-accordion details::details-content {
+        transition: none !important;
+    }
+
+    /* Remove the movement those transforms expressed. */
+    .cta-button:hover,
+    .item-card:hover,
+    .card:hover,
+    .stat-card:hover,
+    .service-card:hover,
+    .search-result:hover,
+    .tag-pill:hover,
+    .bio .links a:hover,
+    .item-card:hover .publication-image img,
+    .item-card:hover .book-image img,
+    .card:hover img {
+        transform: none !important;
+    }
+
+    .cta-button:active,
+    .copy-btn:active,
+    .cite-btn:active,
+    .install-btn:active,
+    .pub-clear:active,
+    .theme-toggle:active,
+    .nav-toggle:active,
+    .search-link:active {
+        transform: none !important;
+    }
+
+    .js .reveal h2::after {
+        transform: none !important;
+        transition: none !important;
     }
 }
 
