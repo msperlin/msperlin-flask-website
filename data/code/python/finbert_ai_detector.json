@@ -4,15 +4,15 @@
     "link": "https://github.com/msperlin/finbert-ai-detector",
     "github_link": "https://github.com/msperlin/finbert-ai-detector",
     "pypi_link": "https://pypi.org/project/finbert-ai-detector/",
-    "number_of_downloads": 37,
-    "downloads_last_month": 37,
-    "total_downloads": 2179,
-    "updated_at": "2026-11-22 09:12:30",
+    "number_of_downloads": 46,
+    "downloads_last_month": 46,
+    "total_downloads": 1837,
+    "updated_at": "2026-11-29 09:44:10",
     "history": [
         {
             "date": "2026-11",
-            "downloads_last_month": 37,
-            "total_downloads": 2179
+            "downloads_last_month": 46,
+            "total_downloads": 1837
         }
     ],
     "github_repo": "msperlin/finbert-ai-detector-python",
