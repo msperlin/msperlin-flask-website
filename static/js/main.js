@@ -23,7 +23,7 @@
     function syncThemeChrome(theme) {
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-            meta.setAttribute('content', theme === 'dark' ? '#0a0f1c' : '#ffffff');
+            meta.setAttribute('content', theme === 'dark' ? '#0b1215' : '#f6f7f5');
         }
         document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
             btn.setAttribute('aria-label',
@@ -444,7 +444,7 @@
 
     /* --------------------------------------------------------------- Charts */
     var charts = {};
-    var palette = ['#1d4ed8', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#ef4444'];
+    var palette = ['#0d5c46', '#2b6cb0', '#b45309', '#6d28d9', '#0e7490', '#be123c'];
     var chartMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     function chartAnimation() {
@@ -466,10 +466,10 @@
 
     function themedConfig(cfg, animate) {
         var dark = isDark();
-        var accent = dark ? '#82aaff' : '#1d4ed8';
-        var accent2 = dark ? '#6ea0ff' : '#3b82f6';
-        var grid = dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
-        var tick = dark ? '#9fb0ca' : '#56617a';
+        var accent = dark ? '#4fd1a5' : '#0d5c46';
+        var accent2 = dark ? '#76dfc0' : '#2b6cb0';
+        var grid = dark ? 'rgba(234,240,242,0.08)' : 'rgba(17,24,28,0.08)';
+        var tick = dark ? '#9ab0b8' : '#4a565e';
 
         cfg.options = cfg.options || {};
         cfg.options.animation = animate === false
@@ -480,7 +480,7 @@
         cfg.options.plugins = cfg.options.plugins || {};
         cfg.options.plugins.legend = Object.assign({ display: cfg.data.datasets.length > 1 }, cfg.options.plugins.legend);
         cfg.options.plugins.tooltip = cfg.options.plugins.tooltip || {};
-        cfg.options.plugins.tooltip.backgroundColor = dark ? '#182338' : '#0f172a';
+        cfg.options.plugins.tooltip.backgroundColor = dark ? '#18262c' : '#11181c';
 
         var scales = cfg.options.scales || {};
         ['x', 'y'].forEach(function (axis) {
@@ -498,8 +498,10 @@
             var base = i === 0 ? accent : (i === 1 ? accent2 : palette[i % palette.length]);
 
             if (isPie) {
-                ds.backgroundColor = ['#3b82f6', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#ef4444'];
-                ds.borderColor = dark ? '#121a2b' : '#ffffff';
+                ds.backgroundColor = dark
+                    ? ['#4fd1a5', '#60a5fa', '#f59e0b', '#a78bfa', '#22d3ee', '#fb7185']
+                    : ['#0d5c46', '#2b6cb0', '#b45309', '#6d28d9', '#0e7490', '#be123c'];
+                ds.borderColor = dark ? '#111c21' : '#ffffff';
                 ds.borderWidth = 2;
             } else if (isLine) {
                 ds.borderColor = ds.borderColor || base;

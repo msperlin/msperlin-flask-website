@@ -283,7 +283,7 @@ def _read_clipboard(page) -> str:
 
 def test_desktop_header_dropdowns_and_every_nav_link(page, live_server):
     page.goto(live_server + '/')
-    expect(page.locator('h1')).to_have_text('Welcome')
+    expect(page.locator('h1')).to_have_text('Marcelo S. Perlin')
 
     # Research dropdown -> click every item
     research_items = [
@@ -341,7 +341,7 @@ def test_desktop_header_dropdowns_and_every_nav_link(page, live_server):
 
     page.locator('header a.logo').click()
     expect(page).to_have_url(live_server + '/')
-    expect(page.locator('h1')).to_have_text('Welcome')
+    expect(page.locator('h1')).to_have_text('Marcelo S. Perlin')
 
     # Footer links: CV, Press, Site Log, Search
     page.locator('footer a', has_text='CV').click()
@@ -439,7 +439,7 @@ def test_theme_toggle_persists_and_rerenders_charts(page, live_server):
     expect(html_el).to_have_attribute('data-theme', 'dark')
     expect(theme_btn).to_have_attribute('aria-label', 'Switch to light theme')
     assert page.evaluate("localStorage.getItem('theme')") == 'dark'
-    expect(page.locator('meta[name="theme-color"]')).to_have_attribute('content', '#0a0f1c')
+    expect(page.locator('meta[name="theme-color"]')).to_have_attribute('content', '#0b1215')
 
     # Navigate to /publications — dark theme persists and charts render
     _open_dropdown(page, 'Research')
@@ -451,7 +451,7 @@ def test_theme_toggle_persists_and_rerenders_charts(page, live_server):
     # Toggle back to light mode on chart page — charts cleanly destroy & re-render
     page.locator('[data-theme-toggle]').click()
     expect(html_el).to_have_attribute('data-theme', 'light')
-    expect(page.locator('meta[name="theme-color"]')).to_have_attribute('content', '#ffffff')
+    expect(page.locator('meta[name="theme-color"]')).to_have_attribute('content', '#f6f7f5')
     _assert_chart_rendered(page, 'pubYearChart')
 
 
@@ -1218,7 +1218,7 @@ def test_no_js_progressive_enhancement(browser, live_server):
     try:
         # Home, publications, code, news, slides, MCP, CV, Press must show all content without JS
         pages_to_check = [
-            ('/', 'Welcome'),
+            ('/', 'Marcelo S. Perlin'),
             ('/publications', 'Publications'),
             ('/books', 'Books'),
             ('/code/r', 'Code (R)'),

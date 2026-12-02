@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#f6f7f5">
 
     <!-- Set theme before paint to avoid a flash of the wrong theme -->
     <script nonce="{{ csp_nonce }}">
@@ -18,7 +18,7 @@
                 document.documentElement.setAttribute('data-theme', t);
                 var meta = document.querySelector('meta[name="theme-color"]');
                 if (meta) {
-                    meta.setAttribute('content', t === 'dark' ? '#0a0f1c' : '#ffffff');
+                    meta.setAttribute('content', t === 'dark' ? '#0b1215' : '#f6f7f5');
                 }
             } catch (e) { }
         })();

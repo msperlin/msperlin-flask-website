@@ -7,7 +7,10 @@
       alt="Portrait of Marcelo S. Perlin" fetchpriority="high" decoding="async">
   </div>
   <div class="bio">
-    <h1>Welcome</h1>
+    <h1>{{ about.name }}</h1>
+    {% if about.title or about.institution %}
+    <p class="hero-role">{{ about.title }}{% if about.title and about.institution %} · {% endif %}{{ about.institution }}</p>
+    {% endif %}
     <p>{{ about.bio }}</p>
     {% if interests %}
     <div class="interest-pills" aria-label="Research interests">
@@ -18,7 +21,7 @@
     </div>
     {% endif %}
     {% if about.email %}
-    <p><strong>Email:</strong> <a href="mailto:{{ about.email }}">{{ about.email }}</a></p>
+    <p class="hero-email"><strong>Email:</strong> <a href="mailto:{{ about.email }}">{{ about.email }}</a></p>
     {% endif %}
 
     <div class="links">
