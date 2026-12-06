@@ -2,16 +2,21 @@
     "title": "eodhdR2",
     "description": "Official R API for Fetching Data from 'EODHD'",
     "date_of_submission": "2024-09-03",
-    "number_of_downloads": 571,
+    "number_of_downloads": 514,
     "link": "https://eodhistoricaldata.r-universe.dev/eodhdR2",
-    "downloads_last_month": 571,
-    "total_downloads": 8094,
-    "updated_at": "2026-11-29 07:03:44",
+    "downloads_last_month": 514,
+    "total_downloads": 8162,
+    "updated_at": "2026-12-06 07:11:08",
     "history": [
         {
             "date": "2026-11",
             "downloads_last_month": 571,
             "total_downloads": 8094
+        },
+        {
+            "date": "2026-12",
+            "downloads_last_month": 514,
+            "total_downloads": 8162
         }
     ],
     "quickstart": "install.packages(\"eodhdR2\")\n\n# Official R API client for EODHD market & fundamentals data\n# See https://eodhistoricaldata.r-universe.dev/eodhdR2 for documentation"

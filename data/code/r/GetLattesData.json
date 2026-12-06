@@ -2,16 +2,21 @@
     "title": "GetLattesData",
     "description": "Reading Bibliometric Data from Lattes Platform",
     "date_of_submission": "2017-09-05",
-    "number_of_downloads": 695,
+    "number_of_downloads": 661,
     "link": "https://msperlin.r-universe.dev/GetLattesData",
-    "downloads_last_month": 695,
-    "total_downloads": 49327,
-    "updated_at": "2026-11-29 07:03:41",
+    "downloads_last_month": 661,
+    "total_downloads": 49432,
+    "updated_at": "2026-12-06 07:11:06",
     "history": [
         {
             "date": "2026-11",
             "downloads_last_month": 695,
             "total_downloads": 49327
+        },
+        {
+            "date": "2026-12",
+            "downloads_last_month": 661,
+            "total_downloads": 49432
         }
     ],
     "github_repo": "msperlin/GetLattesData",

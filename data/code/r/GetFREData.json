@@ -2,16 +2,21 @@
     "title": "GetFREData",
     "description": "Reading FRE Corporate Data of Public Traded Companies from B3",
     "date_of_submission": "2021-04-06",
-    "number_of_downloads": 589,
+    "number_of_downloads": 558,
     "link": "https://msperlin.r-universe.dev/GetFREData",
-    "downloads_last_month": 589,
-    "total_downloads": 18197,
-    "updated_at": "2026-11-29 07:03:44",
+    "downloads_last_month": 558,
+    "total_downloads": 18273,
+    "updated_at": "2026-12-06 07:11:06",
     "history": [
         {
             "date": "2026-11",
             "downloads_last_month": 589,
             "total_downloads": 18197
+        },
+        {
+            "date": "2026-12",
+            "downloads_last_month": 558,
+            "total_downloads": 18273
         }
     ],
     "github_repo": "msperlin/GetFREData",

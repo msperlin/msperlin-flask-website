@@ -2,16 +2,21 @@
     "title": "GetQuandlData",
     "description": "Fast and Cached Import of Data from 'Quandl' Using the 'json\nAPI'",
     "date_of_submission": "2019-10-20",
-    "number_of_downloads": 557,
+    "number_of_downloads": 521,
     "link": "https://msperlin.r-universe.dev/GetQuandlData",
-    "downloads_last_month": 557,
-    "total_downloads": 27275,
-    "updated_at": "2026-11-29 07:03:43",
+    "downloads_last_month": 521,
+    "total_downloads": 27331,
+    "updated_at": "2026-12-06 07:11:06",
     "history": [
         {
             "date": "2026-11",
             "downloads_last_month": 557,
             "total_downloads": 27275
+        },
+        {
+            "date": "2026-12",
+            "downloads_last_month": 521,
+            "total_downloads": 27331
         }
     ],
     "quickstart": "install.packages(\"GetQuandlData\")\n\n# Fetch cached time series from the Quandl JSON API\n# See https://msperlin.r-universe.dev/GetQuandlData for examples"
