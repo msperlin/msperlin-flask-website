@@ -4,15 +4,20 @@
     "link": "https://github.com/msperlin/cvm-mcp",
     "github_link": "https://github.com/msperlin/cvm-mcp",
     "pypi_link": "https://pypi.org/project/cvm-mcp/",
-    "number_of_downloads": 443,
-    "downloads_last_month": 443,
-    "total_downloads": 443,
-    "updated_at": "2026-11-29 09:44:09",
+    "number_of_downloads": 501,
+    "downloads_last_month": 501,
+    "total_downloads": 501,
+    "updated_at": "2026-12-06 09:45:13",
     "history": [
         {
             "date": "2026-11",
             "downloads_last_month": 443,
             "total_downloads": 443
+        },
+        {
+            "date": "2026-12",
+            "downloads_last_month": 501,
+            "total_downloads": 501
         }
     ],
     "github_repo": "msperlin/cvm-mcp",
