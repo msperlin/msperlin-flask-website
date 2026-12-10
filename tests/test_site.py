@@ -347,6 +347,9 @@ def test_books_show_companion_links_and_language_badges(client):
 
 def test_ecosystem_table_and_code_install_snippets(client):
     data_page = html(client.get('/data'))
+    assert 'callout-banner' in data_page
+    assert 'Important' in data_page
+    assert 'https://datacatalog4finance.cloud.run/' in data_page
     assert 'Brazilian Financial &amp; Public Data Ecosystem' in data_page
     assert 'cvm-mcp' in data_page
     assert 'bcb-mcp' in data_page

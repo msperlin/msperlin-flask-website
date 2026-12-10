@@ -2703,3 +2703,101 @@ mark {
     color: var(--text);
 }
 
+/* ==========================================================================
+   Important callout banner
+   ========================================================================== */
+.callout-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    margin: 1.25rem 0 1.75rem;
+    padding: 1.15rem 1.35rem;
+    background-color: var(--accent-soft);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+.callout-banner-body {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.callout-badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    margin-bottom: 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-contrast);
+    background-color: var(--accent);
+    border-radius: 999px;
+}
+
+.callout-banner .callout-title {
+    margin: 0 0 0.3rem;
+    font-size: 1.15rem;
+    line-height: 1.3;
+    color: var(--text);
+}
+
+.callout-banner .callout-title::after {
+    display: none;
+}
+
+.callout-text {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.callout-banner-actions {
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+
+.callout-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 100%;
+    padding: 0.55rem 1rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--accent-contrast);
+    background-color: var(--accent);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: background-color var(--dur-ui) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.callout-link:hover,
+.callout-link:focus-visible {
+    color: var(--accent-contrast);
+    background-color: var(--accent-2);
+    text-decoration: none;
+}
+
+@media (max-width: 640px) {
+    .callout-banner {
+        padding: 1rem 1.1rem;
+    }
+
+    .callout-banner-actions {
+        width: 100%;
+    }
+
+    .callout-link {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+

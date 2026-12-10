@@ -3,6 +3,20 @@
 {% block content %}
 <section>
     <h1>Data</h1>
+    {% if banner %}
+    <aside class="callout-banner" role="note" aria-labelledby="data-banner-title">
+        <div class="callout-banner-body">
+            {% if banner.label %}<span class="callout-badge">{{ banner.label }}</span>{% endif %}
+            {% if banner.title %}<h2 id="data-banner-title" class="callout-title">{{ banner.title }}</h2>{% endif %}
+            {% if banner.text %}<p class="callout-text">{{ banner.text }}</p>{% endif %}
+        </div>
+        {% if banner.link %}
+        <div class="callout-banner-actions">
+            <a class="callout-link" href="{{ banner.link }}" target="_blank" rel="noopener noreferrer">{{ banner.link_label or banner.link }} <span aria-hidden="true">→</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+        </div>
+        {% endif %}
+    </aside>
+    {% endif %}
     <p>
         A major part of my work as an academic researcher is finding ways to access and organize financial and economic
         datasets using code. In this section I'll provide a download link for the full datasets I use for research or

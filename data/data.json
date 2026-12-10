@@ -1,0 +1,9 @@
+{
+    "banner": {
+        "label": "Important",
+        "title": "New: Data Catalog for Finance",
+        "text": "Explore my newest website dedicated to organizing and discovering financial and economic datasets.",
+        "link": "https://datacatalog4finance.cloud.run/",
+        "link_label": "Visit datacatalog4finance.cloud.run"
+    }
+}

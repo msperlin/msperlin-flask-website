@@ -1806,7 +1806,12 @@ def bibtex_for_dataset(dataset):
 @app.route('/data')
 def data():
     datasets = get_datasets()
+    try:
+        page_data = load_data('data.json')
+    except OSError:
+        page_data = {}
     return render_template('data.html', title='Data', data=datasets,
+                           banner=page_data.get('banner'),
                            description="Datasets and financial data resources available for download.")
 
 
