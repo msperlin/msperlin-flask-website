@@ -2,11 +2,11 @@
     "title": "GetBCBData",
     "description": "Imports Datasets from BCB (Central Bank of Brazil) using Its\nOfficial API",
     "date_of_submission": "2019-04-23",
-    "number_of_downloads": 862,
+    "number_of_downloads": 789,
     "link": "https://msperlin.r-universe.dev/GetBCBData",
-    "downloads_last_month": 862,
-    "total_downloads": 64375,
-    "updated_at": "2026-12-06 07:11:07",
+    "downloads_last_month": 789,
+    "total_downloads": 64541,
+    "updated_at": "2026-12-13 13:05:50",
     "history": [
         {
             "date": "2026-11",
@@ -15,8 +15,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 862,
-            "total_downloads": 64375
+            "downloads_last_month": 789,
+            "total_downloads": 64541
         }
     ],
     "github_repo": "msperlin/GetBCBData",

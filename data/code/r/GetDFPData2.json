@@ -2,11 +2,11 @@
     "title": "GetDFPData2",
     "description": "Reading Annual and Quarterly Financial Reports from B3",
     "date_of_submission": "2021-03-24",
-    "number_of_downloads": 780,
+    "number_of_downloads": 721,
     "link": "https://msperlin.r-universe.dev/GetDFPData2",
-    "downloads_last_month": 780,
-    "total_downloads": 42984,
-    "updated_at": "2026-12-06 07:11:06",
+    "downloads_last_month": 721,
+    "total_downloads": 43132,
+    "updated_at": "2026-12-13 13:05:50",
     "history": [
         {
             "date": "2026-11",
@@ -15,8 +15,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 780,
-            "total_downloads": 42984
+            "downloads_last_month": 721,
+            "total_downloads": 43132
         }
     ],
     "github_repo": "msperlin/GetDFPData2",
