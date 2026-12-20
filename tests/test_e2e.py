@@ -595,6 +595,38 @@ def test_publications_filter_sort_and_clear(page, live_server):
     assert cites[0] > 0
 
 
+def test_publications_year_groups_compact_layout(page, live_server):
+    page.goto(live_server + '/publications')
+
+    # Year headings group the chronological list.
+    visible_dividers = page.locator('#pubList [data-year-divider]:not([hidden])')
+    assert visible_dividers.count() > 1
+    expect(visible_dividers.first).to_be_visible()
+    first_year = visible_dividers.first.get_attribute('data-year-divider')
+    expect(visible_dividers.first.locator('.year-count')).to_contain_text('paper')
+
+    # The compact layout is fixed: no density toggle, abstracts or disclosure.
+    assert page.locator('[data-pub-view]').count() == 0
+    assert page.locator('[data-pub-abstract-toggle]').count() == 0
+    assert page.locator('#pubList .abstract').count() == 0
+
+    # Journal covers stay visible in the compact rows.
+    first_cover = page.locator('#pubList .publication-image img').first
+    expect(first_cover).to_be_visible()
+    assert first_cover.evaluate('el => getComputedStyle(el).width') == '96px'
+
+    # Non-chronological sorts hide the year headings.
+    page.locator('[data-pub-sort]').select_option('citations')
+    expect(page.locator('#pubList [data-year-divider]:not([hidden])')).to_have_count(0)
+    page.locator('[data-pub-sort]').select_option('newest')
+    assert page.locator('#pubList [data-year-divider]:not([hidden])').count() > 1
+
+    # Filtering by year keeps only that year's divider with an updated count.
+    page.locator('[data-pub-year]').select_option(first_year)
+    expect(page.locator('#pubList [data-year-divider]:not([hidden])')).to_have_count(1)
+    expect(page.locator('#pubList [data-year-divider]:not([hidden]) .year-count')).to_contain_text('paper')
+
+
 def test_publications_cite_modal_and_downloads(page, live_server):
     page.goto(live_server + '/publications')
 

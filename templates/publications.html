@@ -50,7 +50,15 @@
     </div>
 
     <ul class="item-list" id="pubList" data-stagger>
+        {% set ns = namespace(prev_year=None) %}
         {% for pub in publications %}
+        {% if pub.year != ns.prev_year %}
+        {% set ns.prev_year = pub.year %}
+        {% set year_count = year_counts.get(pub.year|string, 0) %}
+        <li class="pub-year-divider" data-year-divider="{{ pub.year }}">
+            <h2 class="year-heading">{{ pub.year }} <span class="year-count" data-year-count>{{ year_count }} {{ 'paper' if year_count == 1 else 'papers' }}</span></h2>
+        </li>
+        {% endif %}
         {% set c = citation_strings(pub) %}
         {% set pub_citations = pub.cited_by_count_openalex if pub.cited_by_count_openalex is not none else (pub.cited_by_count or 0) %}
         <li class="item-card publication-item reveal" data-year="{{ pub.year }}"
@@ -58,7 +66,7 @@
             data-citations="{{ pub_citations }}"
             data-search="{{ (pub.title ~ ' ' ~ (pub.authors or '') ~ ' ' ~ (pub.journal or '')) | lower }}">
             <div class="publication-content">
-                <h2><a href="{{ url_for('publication_detail', slug=pub.slug) }}">{{ pub.title }}</a></h2>
+                <h3><a href="{{ url_for('publication_detail', slug=pub.slug) }}">{{ pub.title }}</a></h3>
                 {% if pub.authors %}
                 <p class="meta"><strong>{{ pub.authors }}</strong></p>
                 {% endif %}
@@ -78,12 +86,6 @@
                         Cite This
                     </button>
                 </p>
-                {% if pub.abstract_short %}
-                <p class="abstract">{{ pub.abstract_short }}</p>
-                {% endif %}
-                <p class="meta"><a class="read-more"
-                        href="{{ url_for('publication_detail', slug=pub.slug) }}">Abstract, citation and .bib
-                        file&nbsp;→</a></p>
             </div>
             {% if pub.image %}
             {% set cover = img_dims(pub.image) %}

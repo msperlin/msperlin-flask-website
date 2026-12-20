@@ -1129,6 +1129,63 @@ nav a[aria-current="page"] {
     cursor: pointer;
 }
 
+/* Year dividers inside the publications list */
+.pub-year-divider {
+    list-style: none;
+    margin-top: 0.75rem;
+}
+
+.pub-year-divider:first-child {
+    margin-top: 0;
+}
+
+.pub-year-divider .year-heading {
+    margin: 0;
+}
+
+.year-count {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--text-muted);
+    margin-left: 0.35rem;
+    white-space: nowrap;
+}
+
+/* Compact publication rows: title, authors, meta, actions and journal cover */
+[data-pub-filter] #pubList {
+    gap: 10px;
+}
+
+[data-pub-filter] .publication-item {
+    padding: 0.9rem 1rem;
+    gap: 18px;
+}
+
+[data-pub-filter] .publication-image img {
+    width: 96px;
+}
+
+[data-pub-filter] .publication-item h3 {
+    margin-bottom: 0.15rem;
+    line-height: 1.3;
+}
+
+[data-pub-filter] .publication-item .meta {
+    margin: 2px 0;
+}
+
+[data-pub-filter] .pub-year-divider {
+    margin-top: 0.35rem;
+}
+
+@media (min-width: 761px) {
+    [data-pub-filter] .publication-item {
+        align-items: center;
+    }
+}
+
 .result-count {
     font-size: 0.9rem;
     color: var(--text-muted);

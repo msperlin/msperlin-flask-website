@@ -607,17 +607,14 @@ def publications():
         total_if += float(pub.get('impact_factor', 0))
     
     avg_if = round(total_if / total_publications_with_if, 2) if total_publications_with_if > 0 else 0
-    
-    # short abstract for the listing; the full text lives on the detail page
-    for publication in publications_data:
-        abstract = publication.get('abstract') or ''
-        if len(abstract) > 400:
-            publication['abstract_short'] = abstract[:400].rsplit(' ', 1)[0] + ' …'
-        else:
-            publication['abstract_short'] = abstract
 
     # distinct years for the filter dropdown (newest first)
     years = sorted({str(p.get('year')) for p in publications_data if p.get('year')}, reverse=True)
+    year_counts = {}
+    for publication in publications_data:
+        year_key = str(publication.get('year') or '')
+        if year_key:
+            year_counts[year_key] = year_counts.get(year_key, 0) + 1
 
     # add gscholar and openalex stats
     gscholar_stats = load_data('stats/gscholar.json')
@@ -628,6 +625,7 @@ def publications():
         title='Publications', 
         publications=publications_data, 
         years=years,
+        year_counts=year_counts,
         total_publications=total_publications, 
         total_publications_with_if=total_publications_with_if,
         avg_if=avg_if,

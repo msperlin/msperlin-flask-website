@@ -277,6 +277,11 @@
         if (!list || !input || !select) { return; }
 
         var items = Array.prototype.slice.call(list.querySelectorAll('.publication-item'));
+        var dividers = Array.prototype.slice.call(list.querySelectorAll('[data-year-divider]'));
+        var dividerByYear = {};
+        dividers.forEach(function (divider) {
+            dividerByYear[divider.getAttribute('data-year-divider')] = divider;
+        });
         var total = items.length;
 
         try {
@@ -304,8 +309,8 @@
             } catch (err) { /* ignore */ }
         }
 
-        function sortItems(mode) {
-            var sorted = items.slice().sort(function (a, b) {
+        function sortedItems(mode) {
+            return items.slice().sort(function (a, b) {
                 var yearA = parseInt(a.dataset.year || '0', 10) || 0;
                 var yearB = parseInt(b.dataset.year || '0', 10) || 0;
                 if (mode === 'oldest') {
@@ -323,24 +328,59 @@
                 }
                 return yearB - yearA;
             });
-            sorted.forEach(function (el) { list.appendChild(el); });
         }
 
         function apply(updateHistory) {
             var query = input.value.trim().toLowerCase();
             var year = select.value;
             var sort = sortSelect ? sortSelect.value : 'newest';
+            var chronological = (sort === 'newest' || sort === 'oldest');
+            var sorted = sortedItems(sort);
+            var visibleCounts = {};
             var shown = 0;
-
-            sortItems(sort);
 
             items.forEach(function (item) {
                 var matchesYear = (year === 'all' || item.dataset.year === year);
                 var matchesQuery = !query || (item.dataset.search || '').indexOf(query) !== -1;
                 var visible = matchesYear && matchesQuery;
                 item.hidden = !visible;
-                if (visible) { shown += 1; }
+                if (visible) {
+                    shown += 1;
+                    visibleCounts[item.dataset.year] = (visibleCounts[item.dataset.year] || 0) + 1;
+                }
             });
+
+            dividers.forEach(function (divider) {
+                var dividerYear = divider.getAttribute('data-year-divider');
+                var count = visibleCounts[dividerYear] || 0;
+                divider.hidden = !chronological || count === 0;
+                var countEl = divider.querySelector('[data-year-count]');
+                if (countEl) {
+                    countEl.textContent = count + ' ' + (count === 1 ? 'paper' : 'papers');
+                }
+            });
+
+            var fragment = document.createDocumentFragment();
+            if (chronological) {
+                var placedYears = {};
+                sorted.forEach(function (item) {
+                    if (item.hidden) { return; }
+                    var itemYear = item.dataset.year;
+                    if (!placedYears[itemYear]) {
+                        var divider = dividerByYear[itemYear];
+                        if (divider && !divider.hidden) { fragment.appendChild(divider); }
+                        placedYears[itemYear] = true;
+                    }
+                    fragment.appendChild(item);
+                });
+                sorted.forEach(function (item) {
+                    if (!item.hidden) { return; }
+                    fragment.appendChild(item);
+                });
+            } else {
+                sorted.forEach(function (item) { fragment.appendChild(item); });
+            }
+            list.appendChild(fragment);
 
             if (counter) {
                 counter.textContent = shown + ' of ' + total + ' shown';
@@ -367,6 +407,7 @@
                 input.focus();
             });
         }
+
         apply(false);
     }
 
