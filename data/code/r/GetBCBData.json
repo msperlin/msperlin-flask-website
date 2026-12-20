@@ -20,9 +20,9 @@
         }
     ],
     "github_repo": "msperlin/GetBCBData",
-    "github_stars": 18,
-    "github_forks": 1,
-    "github_last_push": "2026-10-05",
+    "github_stars": 19,
+    "github_forks": 2,
+    "github_last_push": "2026-12-15",
     "quickstart": "install.packages(\"GetBCBData\")\n\ndf_ipca <- GetBCBData::gbcbd_get_series(\n  id = c(IPCA = 433),\n  first.date = \"2020-01-01\"\n)",
     "counterparts": [
         {

@@ -9,9 +9,9 @@
     "total_downloads": 534,
     "updated_at": "2026-12-20 07:29:11",
     "github_repo": "msperlin/bcb-mcp",
-    "github_stars": 4,
-    "github_forks": 0,
-    "github_last_push": "2026-11-21",
+    "github_stars": 6,
+    "github_forks": 1,
+    "github_last_push": "2026-12-15",
     "mcp_server_key": "bcb",
     "quickstart": "# Run directly with uvx (recommended for MCP clients)\nuvx bcb-mcp\n\n# Or install from PyPI\npip install bcb-mcp",
     "counterparts": [
