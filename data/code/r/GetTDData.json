@@ -2,11 +2,11 @@
     "title": "GetTDData",
     "description": "Get Data for Brazilian Bonds (Tesouro Direto)",
     "date_of_submission": "2016-02-10",
-    "number_of_downloads": 1068,
+    "number_of_downloads": 1353,
     "link": "https://msperlin.r-universe.dev/GetTDData",
-    "downloads_last_month": 1068,
-    "total_downloads": 86300,
-    "updated_at": "2026-12-13 13:05:52",
+    "downloads_last_month": 1353,
+    "total_downloads": 86865,
+    "updated_at": "2026-12-20 04:42:42",
     "history": [
         {
             "date": "2026-11",
@@ -15,8 +15,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 1068,
-            "total_downloads": 86300
+            "downloads_last_month": 1353,
+            "total_downloads": 86865
         }
     ],
     "github_repo": "msperlin/GetTDData",
