@@ -1,10 +1,50 @@
 {% extends 'base.html' %}
 
+{% block head_extra %}
+<script nonce="{{ csp_nonce }}" type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ProfessionalService",
+  "name": "Marcelo S. Perlin — Financial Data Science Consulting",
+  "url": {{ request.url | tojson }},
+  "description": {{ description | tojson }},
+  "email": {{ content.email | tojson }},
+  "areaServed": "Worldwide",
+  "provider": {
+    "@type": "Person",
+    "name": "Marcelo S. Perlin",
+    "url": {{ url_for('index', _external=True) | tojson }}
+  }
+}
+</script>
+{% endblock %}
+
 {% block content %}
 <section>
     <h1>{{ content.title }}</h1>
 
     <p class="lead">{{ content.intro }}</p>
+
+    {% if content.availability %}
+    <p class="consulting-availability">{{ content.availability }}</p>
+    {% endif %}
+
+    {% if proof_stats %}
+    <div class="stats-container reveal" data-stagger>
+        {% for stat in proof_stats %}
+        <div class="stat-card reveal">
+            <p class="stat-label">{{ stat.label }}</p>
+            <p class="stat-value">{{ stat.value }}</p>
+            <p class="stat-help">{{ stat.help }}</p>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="proof-links">Explore my <a href="{{ url_for('publications') }}">publications</a>,
+        <a href="{{ url_for('books') }}">books</a>,
+        <a href="{{ url_for('code_r') }}">R packages</a>,
+        <a href="{{ url_for('code_python') }}">Python packages</a>, and
+        <a href="{{ url_for('data') }}">datasets</a>.</p>
+    {% endif %}
 
     {% if content.intro_list %}
     <ul>
@@ -22,13 +62,76 @@
         <div class="service-card reveal">
             <h3>{{ service.name }}</h3>
             <p>{{ service.description }}</p>
+            {% if service.deliverables %}
+            <ul class="service-deliverables">
+                {% for item in service.deliverables %}<li>{{ item }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            {% if service.timeline %}<p class="service-timeline">{{ service.timeline }}</p>{% endif %}
         </div>
         {% endfor %}
     </div>
 
+    {% if content.who_i_work_with %}
+    <hr>
+
+    <h2>Who I Work With</h2>
+    <div class="services-grid" data-stagger>
+        {% for audience in content.who_i_work_with %}
+        <div class="service-card reveal">
+            <h3>{{ audience.name }}</h3>
+            <p>{{ audience.description }}</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if content.process %}
+    <hr>
+
+    <h2>How It Works</h2>
+    <ol class="process-grid" data-stagger>
+        {% for step in content.process %}
+        <li class="process-step reveal">
+            <span class="process-number" aria-hidden="true">{{ step.step }}</span>
+            <h3>{{ step.title }}</h3>
+            <p>{{ step.description }}</p>
+        </li>
+        {% endfor %}
+    </ol>
+    {% endif %}
+
+    {% if content.faqs %}
+    <hr>
+
+    <h2>Frequently Asked Questions</h2>
+    <div class="consulting-faq">
+        {% for faq in content.faqs %}
+        <details class="faq-item reveal">
+            <summary>{{ faq.question }}</summary>
+            <p>{{ faq.answer }}
+                {% if faq.link %}<span class="faq-source">Reference:
+                    <a href="{{ faq.link.url }}" target="_blank"
+                        rel="noopener noreferrer">{{ faq.link.label }}</a>.</span>{% endif %}
+            </p>
+        </details>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if content.cta %}
+    <section class="cta-section reveal">
+        <h2>{{ content.cta.heading }}</h2>
+        <p>{{ content.cta.text }}</p>
+        <p>
+            <a class="cta-button"
+                href="mailto:{{ content.email }}?subject={{ content.cta.subject | urlencode }}">{{ content.cta.label }}</a>
+        </p>
+    </section>
+    {% else %}
     <hr>
     <p>If you have an interesting and challenging data problem, please reach out via email (<a
-            href="mailto:marceloperlin@gmail.com">marceloperlin@gmail.com</a>).</p>
-
+            href="mailto:{{ content.email }}">{{ content.email }}</a>).</p>
+    {% endif %}
 </section>
 {% endblock %}

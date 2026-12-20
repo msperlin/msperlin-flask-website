@@ -1357,6 +1357,123 @@ nav a[aria-current="page"] {
     margin: 0;
 }
 
+.service-deliverables {
+    margin: 12px 0 0;
+    padding-left: 18px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+.service-deliverables li + li {
+    margin-top: 4px;
+}
+
+.service-card .service-timeline {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.consulting-availability {
+    display: inline-block;
+    margin: 0 0 1.5rem;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+
+.proof-links {
+    margin: -1rem 0 2rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+.process-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 20px;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 2rem;
+}
+
+.process-step {
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+}
+
+.process-number {
+    display: inline-block;
+    margin-bottom: 8px;
+    font-family: var(--font-serif);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.process-step h3 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    color: var(--text);
+}
+
+.process-step p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+.consulting-faq {
+    margin-bottom: 2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.faq-item + .faq-item {
+    border-top: 1px solid var(--border);
+}
+
+.faq-item summary {
+    cursor: pointer;
+    padding: 1rem 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    list-style-position: inside;
+}
+
+.faq-item summary:hover {
+    color: var(--accent);
+}
+
+.faq-item p {
+    margin: 0;
+    padding: 0 1.25rem 1rem;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+
+.faq-source {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.85rem;
+}
+
+.cta-section p {
+    color: var(--text-muted);
+}
+
 /* ==========================================================================
    Status colors (site log)
    ========================================================================== */

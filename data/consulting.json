@@ -1,26 +1,126 @@
 {
-  "title": "Consulting Services",
-  "intro": "I offer consulting services in the areas of data science, financial analysis, and programming in R and Python. I have the flexibility to work on small (couple of weeks) or large projects (over a year). I have experience in:",
+  "title": "Financial Data Science Consulting",
+  "email": "marceloperlin@gmail.com",
+  "availability": "Accepting new projects · Usually replies within 1–2 business days",
+  "intro": "I help companies, research institutions, and public-sector teams turn complex financial and economic data into reliable models, pipelines, and reports. I work across the full project cycle—data acquisition and cleaning, modeling, validation, reporting, and delivery—using R, Python, and modern LLMs. Engagements range from focused projects of a few weeks to long-term collaborations.",
   "intro_list": [
-    "the full cycle of a data based research, from data importation to analysis and reporting;",
-    "using R and Python to write data pipelines, import and analyze larger-than-RAM and unstructured datasets;",
-    "using machine learning models in R (tidymodels) and Python (scikit-learn) in prediction problems, with real world business applications such as fraud detection;",
-    "using LLM (large language models) such as ChatGPT and Gemini for solving research problems in large scale;",
-    "writing open source R and Python packages, and publishing in CRAN and pypi.org;",
-    "using cloud tools such as servers/computing, storage and APIs from the usual suspects (AWS, Google Cloud, Azure)."    
+    "the full cycle of data-based research, from data import and cleaning to analysis and reporting;",
+    "data pipelines and analysis in R and Python, including larger-than-RAM and unstructured datasets;",
+    "machine learning and econometric models in R (tidymodels) and Python (scikit-learn), with real-world applications such as fraud and risk detection;",
+    "large language models (LLMs) and AI workflows for research and data enrichment at scale;",
+    "open-source R and Python packages published on CRAN, R-universe, and PyPI;",
+    "cloud infrastructure for compute, storage, APIs, and deployment on AWS, Google Cloud, and Azure."
   ],
   "services": [
     {
       "name": "Data Analysis & Visualization",
-      "description": "Transforming raw, unstructured data into clean, organized formats ready for analysis and modeling. This includes data cleaning, exploratory analysis and compelling data visualizations."
+      "description": "I turn raw, messy, or unstructured data into clean datasets, clear analyses, and visualizations your team can trust. This includes data cleaning, exploratory analysis, and compelling data visualizations.",
+      "deliverables": [
+        "Data cleaning and validation pipeline",
+        "Exploratory analysis and visual report",
+        "Reusable R or Python code"
+      ],
+      "timeline": "Typical project: 2–6 weeks"
     },
     {
       "name": "Modelling & Simulation",
-      "description": "Transforming data into actionable business insights. This includes supervised and unsupervised machine learning models, financial econometrics and the use of LLMs (large language models) for data analysis."
+      "description": "I build and validate statistical, machine-learning, and econometric models—including simulation and LLM-assisted workflows—to support real business and research decisions.",
+      "deliverables": [
+        "Model design and validation report",
+        "Reproducible training and evaluation code",
+        "Documentation and results presentation"
+      ],
+      "timeline": "Typical project: 3–10 weeks"
     },
     {
       "name": "Custom Programming Solutions",
-      "description": "Developing custom scripts and applications in R and Python for automating data-related tasks and research. This includes webscrapping scripts and general automation of data tasks. If you got an idea and want to test it over large quantities of real data, get in touch."
+      "description": "I develop custom scripts, pipelines, and applications in R and Python to automate data work and test ideas against large volumes of real data. This includes web scraping, API integrations, and end-to-end automation.",
+      "deliverables": [
+        "Automated scripts and data pipelines",
+        "Web scraping and API integrations",
+        "Cloud deployment and monitoring, when needed"
+      ],
+      "timeline": "Typical project: 2–8 weeks"
     }
-  ]
+  ],
+  "who_i_work_with": [
+    {
+      "name": "Financial institutions & fintechs",
+      "description": "Risk, fraud, anti-money-laundering, credit, and market analysis models."
+    },
+    {
+      "name": "Research groups & universities",
+      "description": "Reproducible data pipelines, econometrics, simulation, and open-data projects."
+    },
+    {
+      "name": "Companies & startups",
+      "description": "Data infrastructure, automation, forecasting, recommendation systems, and LLM workflows."
+    },
+    {
+      "name": "Government & public sector",
+      "description": "Data platforms, matching and recommendation systems, dashboards, and monitoring."
+    }
+  ],
+  "process": [
+    {
+      "step": "01",
+      "title": "Intro call",
+      "description": "A short conversation about your problem, data constraints, and goals."
+    },
+    {
+      "step": "02",
+      "title": "Scope & proposal",
+      "description": "I send a concise plan with deliverables, milestones, timeline, and cost."
+    },
+    {
+      "step": "03",
+      "title": "Milestones & delivery",
+      "description": "Work proceeds in short milestones with reproducible code and regular updates."
+    },
+    {
+      "step": "04",
+      "title": "Handover & support",
+      "description": "Documentation, walkthrough, and optional follow-up support."
+    }
+  ],
+  "faqs": [
+    {
+      "question": "Is it legal for you to work on consulting projects?",
+      "answer": "Yes. Federal university professors may engage in paid sporadic scientific or technological collaboration and consultancy in their area of expertise, subject to prior institutional authorization and the university's own regulations (Art. 21, item XII of Law 12.772/2012, as amended by Law 12.863/2013). I follow UFRGS's institutional rules and authorization procedures.",
+      "link": {
+        "url": "https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12772.htm",
+        "label": "Lei nº 12.772/2012 (Planalto)"
+      }
+    },
+    {
+      "question": "Do you sign NDAs and work with confidential data?",
+      "answer": "Yes. I can sign an NDA and work with confidential or sensitive data using agreed secure access, on-premises, or cloud environments."
+    },
+    {
+      "question": "Do you work remotely with international clients?",
+      "answer": "Yes. I work remotely and communicate in English and Portuguese."
+    },
+    {
+      "question": "What do you need to get started?",
+      "answer": "Often a sample of the data (or a description of its structure), the questions you want answered, and any constraints on tools, privacy, or deadlines."
+    },
+    {
+      "question": "How much does a project cost?",
+      "answer": "It depends on scope and data complexity. After a short intro call I send a fixed-scope proposal or an estimate of hours."
+    },
+    {
+      "question": "Which tools do you use?",
+      "answer": "Mostly R and Python, with SQL, cloud platforms (AWS, Google Cloud, Azure), Kedro, Flask, and LLM APIs where they fit. I prefer reproducible, open, and well-documented solutions."
+    },
+    {
+      "question": "Can you help with an existing codebase?",
+      "answer": "Yes—code review, refactoring, bug fixes, documentation, and performance improvements."
+    }
+  ],
+  "cta": {
+    "heading": "Have a data problem worth solving?",
+    "text": "Tell me about your project and data constraints. I will reply with a short scope and estimate.",
+    "label": "Email me about your project",
+    "subject": "Consulting inquiry"
+  }
 }

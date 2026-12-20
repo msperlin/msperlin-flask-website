@@ -1508,7 +1508,35 @@ def awards():
 @app.route('/consulting')
 def consulting():
     consulting_data = load_data('consulting.json')
-    return render_template('consulting.html', title='Consulting Services', content=consulting_data, description="Expert Financial Data Science Consulting by Marcelo S. Perlin. Services include R/Python programming, financial modeling, machine learning, and data visualization.")
+    packages = get_packages()
+    all_time_downloads = sum(int(p.get('total_downloads') or 0) for p in packages)
+    publications = get_publications()
+    books = load_data_from_folder('books')
+    proof_stats = [
+        {
+            'label': 'Open-source packages',
+            'value': len(packages),
+            'help': 'R and Python packages on CRAN, R-universe, and PyPI.',
+        },
+        {
+            'label': 'All-time package downloads',
+            'value': f'{all_time_downloads:,}',
+            'help': 'Cumulative downloads tracked across R and Python packages.',
+        },
+        {
+            'label': 'Publications',
+            'value': len(publications),
+            'help': 'Peer-reviewed papers, chapters, and preprints.',
+        },
+        {
+            'label': 'Books',
+            'value': len(books),
+            'help': 'Books and book-length projects in data science and finance.',
+        },
+    ]
+    return render_template('consulting.html', title='Financial Data Science Consulting', content=consulting_data,
+                           proof_stats=proof_stats,
+                           description="Financial data science consulting by Marcelo S. Perlin: R/Python data pipelines, machine learning, financial modeling, LLM workflows, and custom data solutions.")
 
 
 @app.route('/press')
