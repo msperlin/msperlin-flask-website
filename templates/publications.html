@@ -5,7 +5,8 @@
     <h1>Publications</h1>
 
     <p class="gs-stats">
-        <a href="https://scholar.google.com/citations?hl=en&user=n3LTk-UAAAAJ" target="_blank" rel="noopener noreferrer">Google Scholar Statistics</a>
+        <a href="https://scholar.google.com/citations?hl=en&user=n3LTk-UAAAAJ" target="_blank" rel="noopener noreferrer">Google Scholar</a>:
+        {{ "{:,}".format(gscholar_stats.citedby) }} citations · h-index {{ gscholar_stats.hindex }} · i10-index {{ gscholar_stats.i10index }}
         <small>(updated {{ gscholar_stats.date_retrieval }})</small>
         {% if openalex_stats and openalex_stats.cited_by_count %}
         <br>
@@ -15,38 +16,9 @@
         {% endif %}
     </p>
 
-    <div class="stats-container reveal" data-stagger>
-        <div class="stat-card reveal">
-            <p class="stat-label">Published papers</p>
-            <p class="stat-value">{{ total_publications }}</p>
-            <p class="stat-help">Total number of unique research papers published.</p>
-        </div>
-        <div class="stat-card reveal">
-            <p class="stat-label">Total citations</p>
-            <p class="stat-value">{{ gscholar_stats.citedby }}</p>
-            <p class="stat-help">Citations received by my work (papers, books, chapters and news articles), as reported by
-                Google Scholar.</p>
-        </div>
-        <div class="stat-card reveal">
-            <p class="stat-label">h-index</p>
-            <p class="stat-value">{{ gscholar_stats.hindex }}</p>
-            <p class="stat-help">An h-index of X means X papers have at least X citations each.</p>
-        </div>
-        <div class="stat-card reveal">
-            <p class="stat-label">i10-index</p>
-            <p class="stat-value">{{ gscholar_stats.i10index }}</p>
-            <p class="stat-help">The number of publications with at least 10 citations.</p>
-        </div>
-    </div>
-
-    {% if chart_pubs_by_year %}
-    <div class="chart-card reveal">
-        <h3>Publications by year</h3>
-        <div class="chart-wrap chart-wrap-compact"><canvas id="pubYearChart" data-chart-canvas
-                aria-label="Bar chart of publications per year" role="img"></canvas></div>
-        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="pubYearChart">{{ chart_pubs_by_year | safe }}</script>
-    </div>
-    {% endif %}
+    <p class="meta">
+        <a class="read-more" href="{{ url_for('publications_charts') }}">Charts&nbsp;→</a>
+    </p>
 
     <div class="pub-controls">
         <label class="field">
@@ -130,8 +102,4 @@
 
 {% block modals %}
 {% include '_cite_modal.html' %}
-{% endblock %}
-
-{% block vendor_scripts %}
-<script defer src="{{ static_url('js/vendor/chart.umd.min.js') }}"></script>
 {% endblock %}

@@ -15,7 +15,12 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from website.charts import (
     CHART_COLORS,
+    _citations_per_year_chart,
+    _cumulative_citations_chart,
     _publications_by_year_chart,
+    _research_topics_chart,
+    _top_cited_publications_chart,
+    _top_journals_chart,
     download_trend_chart,
 )
 from website.citations import (
@@ -626,10 +631,29 @@ def publications():
         total_publications=total_publications, 
         total_publications_with_if=total_publications_with_if,
         avg_if=avg_if,
-        chart_pubs_by_year=_publications_by_year_chart(publications_data),
         gscholar_stats = gscholar_stats,
         openalex_stats=openalex_stats,
         description="Academic publications by Marcelo S. Perlin in finance and data science.")
+
+
+@app.route('/publications/charts')
+def publications_charts():
+    publications_data = get_publications()
+    openalex_stats = load_optional_data('stats/openalex.json')
+    return render_template(
+        'publications_charts.html',
+        title='Publication Charts',
+        total_publications=len(publications_data),
+        chart_pubs_by_year=_publications_by_year_chart(publications_data),
+        chart_citations_per_year=_citations_per_year_chart(openalex_stats),
+        chart_cumulative_citations=_cumulative_citations_chart(openalex_stats),
+        chart_top_cited=_top_cited_publications_chart(publications_data),
+        chart_topics=_research_topics_chart(publications_data),
+        chart_journals=_top_journals_chart(publications_data),
+        gscholar_stats=load_data('stats/gscholar.json'),
+        openalex_stats=openalex_stats,
+        description="Charts summarizing publications and citations by Marcelo S. Perlin.",
+    )
 
 
 @app.route('/publications/<slug>')

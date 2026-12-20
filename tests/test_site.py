@@ -332,8 +332,17 @@ def test_all_publications_bibtex_export(client):
     assert body.count('@article{') == len(site.get_publications())
 
     pubs_page = html(client.get('/publications'))
-    assert 'pubYearChart' in pubs_page
+    assert 'pubYearChart' not in pubs_page
+    assert '/publications/charts' in pubs_page
     assert '/publications/all.bib' in pubs_page
+
+    charts_page = html(client.get('/publications/charts'))
+    assert 'pubYearChart' in charts_page
+    assert 'citationsYearChart' in charts_page
+    assert 'cumulativeCitationsChart' in charts_page
+    assert 'topCitedChart' in charts_page
+    assert 'researchTopicsChart' in charts_page
+    assert 'topJournalsChart' in charts_page
 
 
 def test_books_show_companion_links_and_language_badges(client):

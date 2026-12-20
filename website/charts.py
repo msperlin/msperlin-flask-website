@@ -29,6 +29,161 @@ def _publications_by_year_chart(publications_data):
     })
 
 
+def _citations_per_year_chart(openalex_stats):
+    """Bar chart of annual citations from OpenAlex."""
+    cites_per_year = (openalex_stats or {}).get('cites_per_year') or {}
+    if not isinstance(cites_per_year, dict) or len(cites_per_year) < 2:
+        return None
+
+    years = sorted(str(year) for year in cites_per_year)
+    return json.dumps({
+        "type": "bar",
+        "data": {
+            "labels": years,
+            "datasets": [{
+                "label": "Citations per year (OpenAlex)",
+                "data": [int(cites_per_year.get(year, 0)) for year in years],
+            }],
+        },
+        "options": {
+            "scales": {"y": {"beginAtZero": True, "ticks": {"precision": 0}}},
+        },
+    })
+
+
+def _cumulative_citations_chart(openalex_stats):
+    """Line chart of cumulative citations over time from OpenAlex."""
+    cites_per_year = (openalex_stats or {}).get('cites_per_year') or {}
+    if not isinstance(cites_per_year, dict) or len(cites_per_year) < 2:
+        return None
+
+    years = sorted(str(year) for year in cites_per_year)
+    running = 0
+    cumulative = []
+    for year in years:
+        running += int(cites_per_year.get(year, 0))
+        cumulative.append(running)
+
+    return json.dumps({
+        "type": "line",
+        "data": {
+            "labels": years,
+            "datasets": [{
+                "label": "Cumulative citations (OpenAlex)",
+                "data": cumulative,
+            }],
+        },
+        "options": {
+            "scales": {"y": {"beginAtZero": True, "ticks": {"precision": 0}}},
+        },
+    })
+
+
+def _research_topics_chart(publications_data, limit=8):
+    """Horizontal bar chart of most frequent OpenAlex research topics."""
+    counts = {}
+    for pub in publications_data:
+        for topic in pub.get('topics') or []:
+            label = str(topic or '').strip()
+            if not label:
+                continue
+            label = label[0].upper() + label[1:]
+            counts[label] = counts.get(label, 0) + 1
+    if not counts:
+        return None
+
+    top = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:limit]
+    return json.dumps({
+        "type": "bar",
+        "data": {
+            "labels": [label for label, _ in top],
+            "datasets": [{
+                "label": "Publications",
+                "data": [count for _, count in top],
+            }],
+        },
+        "options": {
+            "indexAxis": "y",
+            "scales": {"x": {"beginAtZero": True, "ticks": {"precision": 0}}},
+        },
+    })
+
+
+def _top_journals_chart(publications_data, limit=8):
+    """Horizontal bar chart of journals with the most publications."""
+    counts = {}
+    for pub in publications_data:
+        journal = (pub.get('journal') or pub.get('publication') or '').strip()
+        if not journal:
+            continue
+        if journal.endswith(' (Impresso)'):
+            journal = journal[:-len(' (Impresso)')].strip()
+        counts[journal] = counts.get(journal, 0) + 1
+    if not counts:
+        return None
+
+    top = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:limit]
+    labels = [
+        (name[:47].rsplit(' ', 1)[0] + '…') if len(name) > 48 else name
+        for name, _ in top
+    ]
+    return json.dumps({
+        "type": "bar",
+        "data": {
+            "labels": labels,
+            "datasets": [{
+                "label": "Publications",
+                "data": [count for _, count in top],
+            }],
+        },
+        "options": {
+            "indexAxis": "y",
+            "scales": {"x": {"beginAtZero": True, "ticks": {"precision": 0}}},
+        },
+    })
+
+
+def _top_cited_publications_chart(publications_data, limit=10):
+    """Horizontal bar chart of the most-cited publications (OpenAlex)."""
+    scored = []
+    for pub in publications_data:
+        cites = pub.get('cited_by_count_openalex')
+        if cites is None:
+            cites = pub.get('cited_by_count') or 0
+        if cites > 0:
+            scored.append((int(cites), pub))
+    if not scored:
+        return None
+
+    scored.sort(key=lambda pair: (pair[0], int(pair[1].get('year') or 0)), reverse=True)
+    top = scored[:limit]
+
+    labels = []
+    data = []
+    for cites, pub in top:
+        title = (pub.get('title') or '').strip()
+        if len(title) > 48:
+            title = title[:47].rsplit(' ', 1)[0] + '…'
+        year = str(pub.get('year') or '').strip()
+        labels.append(f"{title} ({year})" if year else title)
+        data.append(cites)
+
+    return json.dumps({
+        "type": "bar",
+        "data": {
+            "labels": labels,
+            "datasets": [{
+                "label": "Citations (OpenAlex)",
+                "data": data,
+            }],
+        },
+        "options": {
+            "indexAxis": "y",
+            "scales": {"x": {"beginAtZero": True, "ticks": {"precision": 0}}},
+        },
+    })
+
+
 def download_trend_chart(items, name_field):
     """Line chart of monthly downloads per package, from the recorded history.
 

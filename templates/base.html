@@ -73,12 +73,12 @@
             <nav aria-label="Primary">
                 <ul id="primary-nav">
                     <li class="dropdown">
-                        <button type="button" class="dropbtn{% if request.endpoint in ['research', 'publications', 'publication_detail', 'books', 'book_detail', 'slides'] %} active{% endif %}"
+                        <button type="button" class="dropbtn{% if request.endpoint in ['research', 'publications', 'publications_charts', 'publication_detail', 'books', 'book_detail', 'slides'] %} active{% endif %}"
                             aria-expanded="false" aria-controls="menu-research"
                             data-dropdown-toggle>Research <span class="dropdown-caret" aria-hidden="true">▾</span></button>
                         <ul class="dropdown-content" id="menu-research">
                             <li><a href="{{ url_for('research') }}"{% if request.endpoint == 'research' %} aria-current="page"{% endif %}>Research Themes</a></li>
-                            <li><a href="{{ url_for('publications') }}"{% if request.endpoint in ['publications', 'publication_detail'] %} aria-current="page"{% endif %}>Research Articles</a></li>
+                            <li><a href="{{ url_for('publications') }}"{% if request.endpoint in ['publications', 'publications_charts', 'publication_detail'] %} aria-current="page"{% endif %}>Research Articles</a></li>
                             <li><a href="{{ url_for('books') }}"{% if request.endpoint in ['books', 'book_detail'] %} aria-current="page"{% endif %}>Books</a></li>
                             <li><a href="{{ url_for('slides') }}"{% if request.endpoint == 'slides' %} aria-current="page"{% endif %}>Talk Slides</a></li>
                         </ul>

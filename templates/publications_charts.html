@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section>
+    <a class="back-link" href="{{ url_for('publications') }}">← All publications</a>
+    <h1>Publication Charts</h1>
+
+    <p class="gs-stats">
+        Visual summary across {{ total_publications }} peer-reviewed publications.
+        {% if openalex_stats and openalex_stats.cited_by_count %}
+        Citation data from <a href="{{ openalex_stats.openalex_url }}" target="_blank" rel="noopener noreferrer">OpenAlex</a>
+        <small>(updated {{ openalex_stats.date_retrieval }})</small>.
+        {% endif %}
+    </p>
+
+    {% if chart_pubs_by_year %}
+    <div class="chart-card reveal">
+        <h3>Publications by year</h3>
+        <div class="chart-wrap chart-wrap-compact"><canvas id="pubYearChart" data-chart-canvas
+                aria-label="Bar chart of publications per year" role="img"></canvas></div>
+        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="pubYearChart">{{ chart_pubs_by_year | safe }}</script>
+    </div>
+    {% endif %}
+
+    {% if chart_citations_per_year %}
+    <div class="chart-card reveal">
+        <h3>Citations per year</h3>
+        <p class="chart-help">Annual citations tracked by <a href="{{ openalex_stats.openalex_url }}" target="_blank" rel="noopener noreferrer">OpenAlex</a> (updated {{ openalex_stats.date_retrieval }}).</p>
+        <div class="chart-wrap chart-wrap-compact"><canvas id="citationsYearChart" data-chart-canvas
+                aria-label="Bar chart of citations per year from OpenAlex" role="img"></canvas></div>
+        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="citationsYearChart">{{ chart_citations_per_year | safe }}</script>
+    </div>
+    {% endif %}
+
+    {% if chart_cumulative_citations %}
+    <div class="chart-card reveal">
+        <h3>Cumulative citations</h3>
+        <p class="chart-help">Running total of OpenAlex citations from 2012 onward.</p>
+        <div class="chart-wrap chart-wrap-compact"><canvas id="cumulativeCitationsChart" data-chart-canvas
+                aria-label="Line chart of cumulative citations from OpenAlex" role="img"></canvas></div>
+        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="cumulativeCitationsChart">{{ chart_cumulative_citations | safe }}</script>
+    </div>
+    {% endif %}
+
+    {% if chart_top_cited %}
+    <div class="chart-card reveal">
+        <h3>Most cited publications</h3>
+        <p class="chart-help">Top peer-reviewed papers by OpenAlex citation count.</p>
+        <div class="chart-wrap"><canvas id="topCitedChart" data-chart-canvas
+                aria-label="Horizontal bar chart of most cited publications" role="img"></canvas></div>
+        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="topCitedChart">{{ chart_top_cited | safe }}</script>
+    </div>
+    {% endif %}
+
+    {% if chart_topics %}
+    <div class="chart-card reveal">
+        <h3>Research topics</h3>
+        <p class="chart-help">Most frequent OpenAlex research topics across peer-reviewed publications.</p>
+        <div class="chart-wrap"><canvas id="researchTopicsChart" data-chart-canvas
+                aria-label="Horizontal bar chart of research topics" role="img"></canvas></div>
+        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="researchTopicsChart">{{ chart_topics | safe }}</script>
+    </div>
+    {% endif %}
+
+    {% if chart_journals %}
+    <div class="chart-card reveal">
+        <h3>Top journals</h3>
+        <p class="chart-help">Journals with the highest number of published articles.</p>
+        <div class="chart-wrap"><canvas id="topJournalsChart" data-chart-canvas
+                aria-label="Horizontal bar chart of top journals" role="img"></canvas></div>
+        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="topJournalsChart">{{ chart_journals | safe }}</script>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block vendor_scripts %}
+<script defer src="{{ static_url('js/vendor/chart.umd.min.js') }}"></script>
+{% endblock %}

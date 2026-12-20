@@ -441,18 +441,25 @@ def test_theme_toggle_persists_and_rerenders_charts(page, live_server):
     assert page.evaluate("localStorage.getItem('theme')") == 'dark'
     expect(page.locator('meta[name="theme-color"]')).to_have_attribute('content', '#0b1215')
 
-    # Navigate to /publications — dark theme persists and charts render
+    # Navigate to /publications -> Charts — dark theme persists and charts render
     _open_dropdown(page, 'Research')
     page.locator('#menu-research a', has_text='Research Articles').click()
     expect(page).to_have_url(live_server + '/publications')
     expect(html_el).to_have_attribute('data-theme', 'dark')
-    _assert_chart_rendered(page, 'pubYearChart')
+    page.locator('a', has_text='Charts').click()
+    expect(page).to_have_url(live_server + '/publications/charts')
+    expect(html_el).to_have_attribute('data-theme', 'dark')
+    for cid in ('pubYearChart', 'citationsYearChart', 'cumulativeCitationsChart',
+                'topCitedChart', 'researchTopicsChart', 'topJournalsChart'):
+        _assert_chart_rendered(page, cid)
 
     # Toggle back to light mode on chart page — charts cleanly destroy & re-render
     page.locator('[data-theme-toggle]').click()
     expect(html_el).to_have_attribute('data-theme', 'light')
     expect(page.locator('meta[name="theme-color"]')).to_have_attribute('content', '#f6f7f5')
-    _assert_chart_rendered(page, 'pubYearChart')
+    for cid in ('pubYearChart', 'citationsYearChart', 'cumulativeCitationsChart',
+                'topCitedChart', 'researchTopicsChart', 'topJournalsChart'):
+        _assert_chart_rendered(page, cid)
 
 
 # ---------------------------------------------------------------------------
@@ -521,8 +528,9 @@ def test_home_page_clicks_and_images(page, live_server):
 
 def test_publications_filter_sort_and_clear(page, live_server):
     page.goto(live_server + '/publications')
-    _assert_chart_rendered(page, 'pubYearChart')
+    assert page.locator('#pubYearChart').count() == 0
     assert page.locator('#citationHistoryChart').count() == 0
+    expect(page.locator('a[href="/publications/charts"]')).to_be_visible()
 
     items = page.locator('#pubList .publication-item')
     total = items.count()

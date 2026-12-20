@@ -1001,6 +1001,7 @@ nav a[aria-current="page"] {
     font-family: var(--font-serif);
     font-size: var(--text-body);
     font-weight: 600;
+    max-width: none;
     margin: 0 0 1.25rem;
 }
 
@@ -1009,6 +1010,7 @@ nav a[aria-current="page"] {
     font-size: var(--text-sm);
     font-weight: 400;
     color: var(--text-muted);
+    white-space: nowrap;
 }
 
 .stat-card {
