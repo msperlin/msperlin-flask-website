@@ -522,8 +522,7 @@ def test_home_page_clicks_and_images(page, live_server):
 def test_publications_filter_sort_and_clear(page, live_server):
     page.goto(live_server + '/publications')
     _assert_chart_rendered(page, 'pubYearChart')
-    if page.locator('#citationHistoryChart').count():
-        _assert_chart_rendered(page, 'citationHistoryChart')
+    assert page.locator('#citationHistoryChart').count() == 0
 
     items = page.locator('#pubList .publication-item')
     total = items.count()

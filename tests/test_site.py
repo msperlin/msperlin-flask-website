@@ -424,7 +424,7 @@ def test_publication_ris_export_and_sort_controls(client):
     assert 'data-impact-factor=' in pubs_page
     assert 'data-citations=' in pubs_page
     assert 'value="citations"' in pubs_page
-    assert 'citationHistoryChart' in pubs_page
+    assert 'citationHistoryChart' not in pubs_page
     assert 'OpenAlex' in pubs_page
     assert 'Open Access' in pubs_page
 
@@ -571,27 +571,6 @@ def test_highlight_escapes_html():
     result = str(site._highlight('<script>alert(1)</script>', ['script']))
     assert '<mark>' in result
     assert '<script>' not in result
-
-
-def test_citation_history_chart():
-    one_point = {'history': [{'date': '2026-01', 'citedby': 100}]}
-    assert site._citation_history_chart(one_point) is None
-
-    two_points = {'history': [
-        {'date': '2026-01', 'citedby': 100},
-        {'date': '2026-02', 'citedby': 120},
-    ]}
-    chart = json.loads(site._citation_history_chart(two_points))
-    assert chart['type'] == 'line'
-    assert chart['data']['labels'] == ['Jan 2026', 'Feb 2026']
-    assert chart['data']['datasets'][0]['data'] == [100, 120]
-
-
-def test_citation_chart_from_cites_per_year():
-    chart = json.loads(site._citation_history_chart(
-        {'cites_per_year': {'2018': 10, '2019': 25}}))
-    assert chart['data']['labels'] == ['2018', '2019']
-    assert chart['data']['datasets'][0]['data'] == [10, 25]
 
 
 # ---------------------------------------------------------------------------

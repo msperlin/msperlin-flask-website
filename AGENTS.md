@@ -24,14 +24,15 @@ editing JSON in `data/`, never by editing HTML templates.** Do not hardcode
 content into templates or `app.py`; extend the JSON schema and template instead.
 
 ```
-app.py               all routing + data loading + SEO/citation helpers (single file)
+app.py               Flask entrypoint, routing, security headers, and template globals
+website/             modular helpers (data_loader, citations, charts, search, github_log)
 data/                JSON content (publications, books, news, slides, awards,
                      datasets, code, stats, about/research/press/consulting)
 templates/           Jinja2 HTML templates
 static/              CSS, JS, fonts, images (all self-hosted, no CDNs)
 books_rendered/      rendered bookdown HTML books, served under /books/<name>/
 scripts/             maintenance scripts (stats, image optimization, publications sync)
-tests/               pytest smoke tests
+tests/               pytest smoke, data-integrity, and Playwright E2E tests
 ```
 
 ## Data directory conventions

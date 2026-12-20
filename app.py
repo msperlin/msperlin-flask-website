@@ -1,22 +1,68 @@
-import json
+import datetime
 import html
 import io
+import json
 import os
 import re
 import secrets
 import unicodedata
+import urllib.parse
 import zipfile
 from flask import (Flask, render_template, send_from_directory, make_response, send_file,
                    url_for, request, abort, g)
 from flask_compress import Compress
-from markupsafe import escape, Markup
 from werkzeug.middleware.proxy_fix import ProxyFix
-import datetime 
-import subprocess
-import time
-import urllib.request
-import urllib.error
-import urllib.parse
+
+from website.charts import (
+    CHART_COLORS,
+    _publications_by_year_chart,
+    download_trend_chart,
+)
+from website.citations import (
+    _bib_escape,
+    _package_year,
+    bibtex_for,
+    bibtex_for_book,
+    bibtex_for_dataset,
+    bibtex_for_package,
+    citation_strings,
+    format_abnt,
+    format_apa,
+    format_chicago,
+    ris_for,
+)
+from website.data_loader import (
+    _PUBLICATION_CACHE,
+    _doi_from_link,
+    _safe_subdirectory,
+    get_publication,
+    get_publications,
+    load_data,
+    load_data_from_folder,
+    load_optional_data,
+    publication_slug,
+    slugify,
+)
+from website.github_log import (
+    COMMITS_REPO,
+    _ACTIONS_CACHE,
+    _COMMITS_CACHE,
+    _commits_from_git,
+    _commits_from_github,
+    _github_headers,
+    _plural,
+    _relative_time,
+    get_recent_actions,
+    get_recent_commits,
+)
+from website.search import (
+    TYPE_ORDER,
+    _SEARCH_CACHE,
+    _highlight,
+    _index_text,
+    _recency,
+    match_index,
+)
 
 app = Flask(__name__)
 
@@ -152,348 +198,16 @@ def img_dims(image_field):
     return IMAGE_DIMS.get(_image_key(image_field)) or {}
 
 
-def load_data(filename):
-    filepath = os.path.join('data', filename)
-    with open(filepath, 'r', encoding='utf-8') as f:
-        return json.load(f)
-
-
-def load_optional_data(filename, default=None):
-    filepath = os.path.join('data', filename)
-    try:
-        with open(filepath, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {} if default is None else default
-
-def load_data_from_folder(folder_path):
-    data_list = []
-    full_path = os.path.join('data', folder_path)
-    if not os.path.exists(full_path):
-        return []
-        
-    for item_name in sorted(os.listdir(full_path)): # Sort for consistent order
-        item_path = os.path.join(full_path, item_name)
-        if os.path.isfile(item_path) and item_name.endswith('.json'):
-            with open(item_path, 'r', encoding='utf-8') as f:
-                item = json.load(f)
-                item['filename_stem'] = item_name[:-5]
-                data_list.append(item)
-        elif os.path.isdir(item_path):
-            for sub_filename in sorted(os.listdir(item_path)):
-                if sub_filename.endswith('.json'):
-                    sub_filepath = os.path.join(item_path, sub_filename)
-                    with open(sub_filepath, 'r', encoding='utf-8') as f:
-                        item = json.load(f)
-                        item['filename_stem'] = sub_filename[:-5]
-                        data_list.append(item)
-    return data_list
-
-def _safe_subdirectory(root, name):
-    """Resolve root/name, returning None if it escapes root (path traversal)."""
-    root = os.path.realpath(root)
-    candidate = os.path.realpath(os.path.join(root, name))
-    if candidate == root or not candidate.startswith(root + os.sep):
-        return None
-    return candidate
-
-
 @app.errorhandler(404)
 def page_not_found(error):
     return render_template('404.html', title='Page not found',
                            description='The requested page could not be found.'), 404
 
 
-# --- Publications: stable slugs, citation formats and detail pages ----------
-
-_PUBLICATION_CACHE = {'items': None, 'by_slug': None}
-
-
-def slugify(text):
-    """ASCII slug: accents removed, non-alphanumerics collapsed to dashes."""
-    normalized = unicodedata.normalize('NFKD', text or '')
-    ascii_text = normalized.encode('ascii', 'ignore').decode('ascii')
-    return re.sub(r'[^a-z0-9]+', '-', ascii_text.lower()).strip('-')
-
-
-def publication_slug(publication):
-    return slugify(publication.get('filename_stem') or publication.get('title', ''))
-
-
-def get_publications():
-    """All publications, loaded once and enriched with their slug."""
-    global _PUBLICATION_CACHE
-    if _PUBLICATION_CACHE['items'] is None:
-        items = load_data_from_folder('publications')
-        for item in items:
-            item['slug'] = publication_slug(item)
-            item['doi'] = item.get('doi') or _doi_from_link(item.get('link', ''))
-        _PUBLICATION_CACHE['items'] = items
-        _PUBLICATION_CACHE['by_slug'] = {item['slug']: item for item in items}
-    return _PUBLICATION_CACHE['items']
-
-
-def get_publication(slug):
-    get_publications()
-    return _PUBLICATION_CACHE['by_slug'].get(slug)
-
-
-def _doi_from_link(link):
-    """Extract a bare DOI from a publisher/DOI URL, or return ''."""
-    if not link:
-        return ''
-    match = re.search(r'10\.\d{4,9}/[^\s\'"<>]+', link)
-    return match.group(0).rstrip('.').rstrip(')') if match else ''
-
-
-def _bib_escape(value):
-    """Keep generated BibTeX syntactically valid."""
-    return (value or '').replace('{', '(').replace('}', ')').strip()
-
-
-def bibtex_for(publication):
-    """BibTeX entry for one publication, shared by the modal and .bib route."""
-    authors = publication.get('authors', '')
-    first_author = (authors.split(',')[0] or '').strip().split(' ')
-    key = (slugify(first_author[-1]) if first_author else 'perlin')
-    key += str(publication.get('year', ''))
-
-    fields = [
-        ('title', _bib_escape(publication.get('title'))),
-        ('author', _bib_escape(authors)),
-        ('journal', _bib_escape(publication.get('journal') or publication.get('publication'))),
-        ('year', _bib_escape(publication.get('year'))),
-    ]
-    if publication.get('doi'):
-        fields.append(('doi', _bib_escape(publication['doi'])))
-    if publication.get('issn'):
-        fields.append(('issn', _bib_escape(publication['issn'])))
-    if publication.get('link'):
-        fields.append(('url', _bib_escape(publication['link'])))
-
-    body = ',\n'.join(f'  {name} = {{{value}}}' for name, value in fields if value)
-    return f'@article{{{key},\n{body}\n}}\n'
-
-
-def ris_for(publication):
-    """RIS (EndNote / Zotero / Mendeley) entry for one publication."""
-    lines = ['TY  - JOUR']
-    title = (publication.get('title') or '').strip()
-    if title:
-        lines.append(f'TI  - {title}')
-    for author in (publication.get('authors') or '').split(','):
-        author = author.strip()
-        if author:
-            lines.append(f'AU  - {author}')
-    journal = (publication.get('journal') or publication.get('publication') or '').strip()
-    if journal:
-        lines.append(f'JO  - {journal}')
-    year = str(publication.get('year') or '').strip()
-    if year:
-        lines.append(f'PY  - {year}')
-    if publication.get('issn'):
-        lines.append(f"SN  - {publication['issn'].strip()}")
-    if publication.get('doi'):
-        lines.append(f"DO  - {publication['doi'].strip()}")
-    if publication.get('link'):
-        lines.append(f"UR  - {publication['link'].strip()}")
-    abstract = (publication.get('abstract') or '').strip()
-    if abstract:
-        lines.append(f'AB  - {abstract}')
-    lines.append('ER  - ')
-    return '\n'.join(lines) + '\n'
-
-
-# --- Human-readable citation formats (modal, detail pages) -------------------
-
-def _author_names(record):
-    return [name.strip() for name in (record.get('authors') or '').split(',') if name.strip()]
-
-
-def _split_name(name):
-    parts = name.split()
-    if not parts:
-        return '', ''
-    return parts[-1], ' '.join(parts[:-1])
-
-
-def _initials(given):
-    return ' '.join(part[0] + '.' for part in given.split() if part)
-
-
-def _record_year(record):
-    return str(record.get('year') or '').strip()
-
-
-def _record_journal(record):
-    return (record.get('journal') or record.get('publication') or '').strip()
-
-
-def _record_doi(record):
-    return (record.get('doi') or _doi_from_link(record.get('link', '')) or '').strip()
-
-
-def _record_doi_url(record):
-    doi = _record_doi(record)
-    return f'https://doi.org/{doi}' if doi else ''
-
-
-def _with_period(text):
-    """Append a final period unless the text already ends with one."""
-    text = (text or '').strip()
-    if not text:
-        return ''
-    return text if text.endswith('.') else text + '.'
-
-
-def format_apa(record):
-    """APA 7th-edition style reference."""
-    formatted = []
-    for name in _author_names(record):
-        surname, given = _split_name(name)
-        formatted.append(f'{surname}, {_initials(given)}'.strip().rstrip(','))
-    if not formatted:
-        authors = ''
-    elif len(formatted) == 1:
-        authors = formatted[0]
-    elif len(formatted) == 2:
-        authors = f'{formatted[0]}, & {formatted[1]}'
-    else:
-        authors = ', '.join(formatted[:-1]) + f', & {formatted[-1]}'
-
-    year = _record_year(record)
-    title = (record.get('title') or '').strip()
-    source = _record_journal(record)
-    volume = (record.get('volume') or '').strip()
-    issue = (record.get('issue') or '').strip()
-    pages = (record.get('pages') or '').strip()
-    if volume:
-        source += f', {volume}'
-        if issue:
-            source += f'({issue})'
-    if pages:
-        source += f', {pages}'
-
-    parts = []
-    if authors:
-        parts.append(f'{authors} ({year}).' if year else _with_period(authors))
-    elif year:
-        parts.append(f'({year}).')
-    if title:
-        parts.append(_with_period(title))
-    if source:
-        parts.append(_with_period(source))
-    doi = _record_doi_url(record)
-    if doi:
-        parts.append(doi)
-    return ' '.join(parts)
-
-
-def format_abnt(record):
-    """ABNT NBR 6023 style reference."""
-    formatted = []
-    for name in _author_names(record):
-        surname, given = _split_name(name)
-        formatted.append(f'{surname.upper()}, {given}'.strip().rstrip(','))
-    authors = '; '.join(formatted)
-    year = _record_year(record)
-    title = (record.get('title') or '').strip()
-    source = _record_journal(record)
-    volume = (record.get('volume') or '').strip()
-    issue = (record.get('issue') or '').strip()
-    pages = (record.get('pages') or '').strip()
-
-    if volume:
-        source += f', v. {volume}'
-    if issue:
-        source += f', n. {issue}'
-    if pages:
-        source += f', p. {pages}'
-    if year:
-        source += f', {year}'
-
-    parts = []
-    if authors:
-        parts.append(_with_period(authors))
-    if title:
-        parts.append(_with_period(title))
-    if source:
-        parts.append(_with_period(source))
-    doi = _record_doi_url(record)
-    if doi:
-        parts.append(f'Disponível em: {doi}.')
-    return ' '.join(parts)
-
-
-def format_chicago(record):
-    """Chicago author-date style reference."""
-    formatted = []
-    for index, name in enumerate(_author_names(record)):
-        surname, given = _split_name(name)
-        if index == 0:
-            formatted.append(f'{surname}, {given}'.strip().rstrip(','))
-        else:
-            formatted.append(f'{given} {surname}'.strip())
-    if not formatted:
-        authors = ''
-    elif len(formatted) == 1:
-        authors = formatted[0]
-    elif len(formatted) == 2:
-        authors = f'{formatted[0]}, and {formatted[1]}'
-    else:
-        authors = ', '.join(formatted[:-1]) + f', and {formatted[-1]}'
-
-    year = _record_year(record)
-    title = (record.get('title') or '').strip()
-    source = _record_journal(record)
-    volume = (record.get('volume') or '').strip()
-    issue = (record.get('issue') or '').strip()
-    pages = (record.get('pages') or '').strip()
-    if volume:
-        source += f' {volume}'
-    if issue:
-        source += f' ({issue})'
-    if pages:
-        source += f': {pages}'
-
-    parts = []
-    if authors:
-        parts.append(_with_period(authors))
-    if year:
-        parts.append(year + '.')
-    if title:
-        parts.append(f'"{title}."')
-    if source:
-        parts.append(_with_period(source))
-    doi = _record_doi_url(record)
-    if doi:
-        parts.append(doi + '.')
-    return ' '.join(parts)
-
-
-def citation_strings(record):
-    """All citation formats used by the cite modal and detail pages."""
-    return {
-        'bibtex': bibtex_for(record),
-        'apa': format_apa(record),
-        'abnt': format_abnt(record),
-        'chicago': format_chicago(record),
-        'doi': _record_doi(record),
-        'doi_url': _record_doi_url(record),
-    }
-
-
 app.jinja_env.globals['citation_strings'] = citation_strings
 
 
 # --- Site search -------------------------------------------------------------
-
-_SEARCH_CACHE = {'items': None}
-
-
-def _index_text(*parts):
-    """Flatten heterogeneous fields (str, int, None) into searchable text."""
-    return ' '.join(str(part) for part in parts if part)
 
 
 def get_search_index():
@@ -602,64 +316,9 @@ def get_search_index():
     return items
 
 
-TYPE_ORDER = {
-    'Publication': 0, 'Research': 1, 'Book': 2, 'News': 3, 'Slide': 4,
-    'Award': 5, 'Dataset': 6, 'R package': 7, 'Python package': 8,
-}
-
-
-def _recency(item):
-    """Numeric date used to sort results newest-first within a content type."""
-    digits = re.sub(r'\D', '', item.get('date') or '')[:8]
-    return int(digits) if digits else 0
-
-
-def _highlight(text, terms):
-    """Escape `text` and wrap matches of `terms` in <mark> (XSS-safe)."""
-    safe = escape(str(text or ''))
-    eligible = [t for t in terms if len(t) >= 2]
-    if not eligible:
-        return safe
-    pattern = re.compile('|'.join(re.escape(t) for t in eligible), re.IGNORECASE)
-    return Markup(pattern.sub(lambda m: '<mark>' + m.group(0) + '</mark>', safe))
-
-
 def search_matches(query, limit=200):
     """Simple AND search over the index, with a short highlighted snippet."""
-    terms = [t for t in re.split(r'\s+', (query or '').strip().lower()) if t]
-    if not terms:
-        return []
-
-    results = []
-    for item in get_search_index():
-        haystack = item['text'].lower()
-        if not all(term in haystack for term in terms):
-            continue
-
-        # Skip the title when choosing the snippet: repeating it right below the
-        # heading adds no information.
-        title_length = len(item['title'])
-        position = haystack.find(terms[0])
-        if 0 <= position < title_length:
-            later = haystack.find(terms[0], title_length)
-            if later >= 0:
-                position = later
-
-        snippet = ''
-        if position >= 0:
-            start = max(position - 60, 0)
-            end = min(start + 240, len(item['text']))
-            snippet = ('…' if start else '') + item['text'][start:end].strip() + ('…' if end < len(item['text']) else '')
-
-        results.append(dict(
-            item,
-            snippet=snippet,
-            snippet_html=_highlight(snippet, terms),
-            title_html=_highlight(item.get('title') or '', terms),
-        ))
-
-    results.sort(key=lambda result: (TYPE_ORDER.get(result['type'], 99), -_recency(result)))
-    return results[:limit]
+    return match_index(get_search_index(), query, limit=limit)
 
 
 
@@ -715,81 +374,6 @@ def serve_book(book_name, path='index.html'):
         return "Book not found", 404
     
     return send_from_directory(full_book_path, path, max_age=3600)
-
-
-def _publications_by_year_chart(publications_data):
-    """Bar chart of publications per year in chronological order."""
-    counts = {}
-    for pub in publications_data:
-        yr = str(pub.get('year') or '').strip()
-        if yr:
-            counts[yr] = counts.get(yr, 0) + 1
-    years_asc = sorted(counts.keys())
-    return json.dumps({
-        "type": "bar",
-        "data": {
-            "labels": years_asc,
-            "datasets": [{
-                "label": "Publications",
-                "data": [counts[y] for y in years_asc],
-            }],
-        },
-        "options": {
-            "scales": {"y": {"beginAtZero": True, "ticks": {"precision": 0}}},
-        },
-    })
-
-
-def _citation_history_chart(stats, openalex_stats=None):
-    """Line chart of citations over time, preferring OpenAlex annual series when available."""
-    oa_cites = (openalex_stats or {}).get('cites_per_year') or {}
-    cites_per_year = oa_cites if (isinstance(oa_cites, dict) and len(oa_cites) >= 2) else (stats.get('cites_per_year') or {})
-    history = stats.get('history') or []
-
-    if isinstance(cites_per_year, dict) and len(cites_per_year) >= 2:
-        years = sorted(str(year) for year in cites_per_year)
-        return json.dumps({
-            "type": "line",
-            "data": {
-                "labels": years,
-                "datasets": [{
-                    "label": "Citations per year",
-                    "data": [cites_per_year.get(year, 0) for year in years],
-                }],
-            },
-            "options": {
-                "scales": {"y": {"beginAtZero": True, "ticks": {"precision": 0}}},
-            },
-        })
-
-    if len(history) < 2:
-        return None
-
-    labels = []
-    data = []
-    for entry in history:
-        date = str(entry.get('date') or '')
-        if not date:
-            continue
-        try:
-            labels.append(datetime.datetime.strptime(date, '%Y-%m').strftime('%b %Y'))
-        except ValueError:
-            labels.append(date)
-        data.append(entry.get('citedby', 0))
-
-    if len(data) < 2:
-        return None
-
-    return json.dumps({
-        "type": "line",
-        "data": {
-            "labels": labels,
-            "datasets": [{"label": "Citations", "data": data}],
-        },
-        "options": {
-            "scales": {"y": {"beginAtZero": True, "ticks": {"precision": 0}}},
-        },
-    })
 
 
 _PACKAGE_TOPIC_HINTS = {
@@ -1033,8 +617,6 @@ def publications():
     # add gscholar and openalex stats
     gscholar_stats = load_data('stats/gscholar.json')
     openalex_stats = load_optional_data('stats/openalex.json')
-    oa_cites_per_year = openalex_stats.get('cites_per_year') or {}
-    chart_citations_source = 'openalex' if (isinstance(oa_cites_per_year, dict) and len(oa_cites_per_year) >= 2) else 'gscholar'
 
     return render_template(
         'publications.html', 
@@ -1045,8 +627,6 @@ def publications():
         total_publications_with_if=total_publications_with_if,
         avg_if=avg_if,
         chart_pubs_by_year=_publications_by_year_chart(publications_data),
-        chart_citations=_citation_history_chart(gscholar_stats, openalex_stats),
-        chart_citations_source=chart_citations_source,
         gscholar_stats = gscholar_stats,
         openalex_stats=openalex_stats,
         description="Academic publications by Marcelo S. Perlin in finance and data science.")
@@ -1304,20 +884,6 @@ def _book_toc(book):
     return toc
 
 
-def bibtex_for_book(book):
-    year = _bib_escape(str(book.get('year') or ''))
-    fields = [
-        ('author', 'Perlin, Marcelo S.'),
-        ('title', _bib_escape(book.get('title'))),
-        ('year', year),
-        ('publisher', _bib_escape(book.get('publisher'))),
-    ]
-    if book.get('link_amazon'):
-        fields.append(('url', book['link_amazon']))
-    body = ',\n'.join(f'  {name} = {{{value}}}' for name, value in fields if value)
-    return f'@book{{perlin{year},\n{body}\n}}\n'
-
-
 @app.route('/books')
 def books():
     books_data = get_books()
@@ -1338,51 +904,6 @@ def book_detail(slug):
                            canonical=url_for('book_detail', slug=slug, _external=True),
                            og_type='book',
                            description=(book.get('summary') or '')[:300])
-
-
-CHART_COLORS = ['#1d4ed8', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#ef4444']
-
-
-def download_trend_chart(items, name_field):
-    """Line chart of monthly downloads per package, from the recorded history.
-
-    Returns None until the update scripts have collected at least two months,
-    so the template can simply omit the card.
-    """
-    with_history = [item for item in items if item.get('history')]
-    months = sorted({entry.get('date') for item in with_history
-                     for entry in item['history'] if entry.get('date')})
-    if len(months) < 2:
-        return None
-
-    top = sorted(with_history, key=lambda x: int(x.get('number_of_downloads') or 0),
-                 reverse=True)[:6]
-
-    def month_label(stamp):
-        try:
-            return datetime.date.fromisoformat(stamp + '-01').strftime('%b %Y')
-        except ValueError:
-            return stamp
-
-    datasets = []
-    for index, item in enumerate(top):
-        by_month = {entry['date']: entry.get('downloads_last_month', 0)
-                    for entry in item['history']}
-        datasets.append({
-            'label': item.get(name_field, ''),
-            'data': [by_month.get(month) for month in months],
-            'borderColor': CHART_COLORS[index % len(CHART_COLORS)],
-            'backgroundColor': CHART_COLORS[index % len(CHART_COLORS)],
-        })
-
-    return json.dumps({
-        'type': 'line',
-        'data': {'labels': [month_label(m) for m in months], 'datasets': datasets},
-        'options': {
-            'scales': {'y': {'beginAtZero': True}},
-            'plugins': {'legend': {'display': True}},
-        },
-    })
 
 
 _PACKAGE_ECOSYSTEMS = {
@@ -1458,37 +979,6 @@ def get_mcp_data():
         return load_data('mcp.json')
     except (OSError, ValueError):
         return {}
-
-
-def _package_year(pkg):
-    for field in ('date_of_submission', 'github_last_push', 'updated_at'):
-        val = str(pkg.get(field) or '').strip()
-        if len(val) >= 4 and val[:4].isdigit():
-            return val[:4]
-    return str(datetime.date.today().year)
-
-
-def bibtex_for_package(pkg, canonical_url=''):
-    key = 'perlin_' + slugify(pkg['display_name']).replace('-', '_')
-    year = _package_year(pkg)
-    desc = ' '.join((pkg.get('description') or '').split())
-    title = f"{pkg['display_name']}: {desc}" if desc else pkg['display_name']
-    if pkg['ecosystem'] == 'r':
-        note = 'R package'
-    elif pkg['is_mcp']:
-        note = 'Python Model Context Protocol (MCP) server'
-    else:
-        note = 'Python package'
-    target_url = pkg.get('link') or pkg.get('github_url') or canonical_url
-    fields = [
-        ('author', 'Perlin, Marcelo S.'),
-        ('title', _bib_escape(title)),
-        ('year', year),
-        ('note', note),
-        ('url', target_url),
-    ]
-    body = ',\n'.join(f'  {name} = {{{value}}}' for name, value in fields if value)
-    return f'@manual{{{key},\n{body}\n}}\n'
 
 
 def _mcp_single_config(pkg):
@@ -1802,22 +1292,6 @@ def get_dataset(slug):
     return None
 
 
-def bibtex_for_dataset(dataset):
-    key = slugify(dataset.get('name') or dataset.get('title') or 'dataset')
-    fields = [
-        ('author', 'Perlin, Marcelo S.'),
-        ('title', _bib_escape(dataset.get('title') or dataset.get('name'))),
-    ]
-    if dataset.get('version'):
-        fields.append(('version', _bib_escape(dataset['version'])))
-    if dataset.get('link'):
-        fields.append(('url', dataset['link']))
-    if dataset.get('doi'):
-        fields.append(('doi', dataset['doi']))
-    body = ',\n'.join(f'  {name} = {{{value}}}' for name, value in fields if value)
-    return f'@misc{{{key},\n{body}\n}}\n'
-
-
 @app.route('/data')
 def data():
     datasets = get_datasets()
@@ -2022,148 +1496,6 @@ def serve_slide(slide_folder, path=None):
 # Cloud Run builds exclude .git (see .dockerignore) and python:3.13-slim has no
 # git binary, so production must read commits from the GitHub API. The local
 # git fallback keeps `flask run` working offline.
-COMMITS_REPO = 'msperlin/msperlin-flask-website'
-_COMMITS_CACHE = {'commits': None, 'expires': 0.0}
-_ACTIONS_CACHE = {'actions': None, 'expires': 0.0}
-
-
-def _github_headers():
-    """Headers for the GitHub API, using GITHUB_TOKEN when available."""
-    headers = {'User-Agent': 'Mozilla/5.0', 'Accept': 'application/vnd.github+json'}
-    token = os.environ.get('GITHUB_TOKEN')
-    if token:
-        headers['Authorization'] = f'Bearer {token}'
-    return headers
-
-
-def _relative_time(iso_date):
-    """Turn an ISO 8601 timestamp into a short human-readable 'x ago' string."""
-    try:
-        when = datetime.datetime.fromisoformat(iso_date.replace('Z', '+00:00'))
-    except (AttributeError, TypeError, ValueError):
-        return ''
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=datetime.timezone.utc)
-    seconds = max(int((datetime.datetime.now(datetime.timezone.utc) - when).total_seconds()), 0)
-
-    if seconds < 60:
-        return 'just now'
-
-    minutes = seconds // 60
-    if minutes < 60:
-        return _plural(minutes, 'minute')
-
-    hours = minutes // 60
-    if hours < 24:
-        return _plural(hours, 'hour')
-
-    days = hours // 24
-    if days < 30:
-        return _plural(days, 'day')
-
-    months = days // 30
-    if months < 12:
-        return _plural(months, 'month')
-
-    return _plural(days // 365, 'year')
-
-
-def _plural(value, unit):
-    return f"{value} {unit}{'s' if value != 1 else ''} ago"
-
-
-def _commits_from_github(limit):
-    """Fetch the latest commits from the public GitHub API."""
-    url = f'https://api.github.com/repos/{COMMITS_REPO}/commits?per_page={limit}'
-    req = urllib.request.Request(url, headers=_github_headers())
-    with urllib.request.urlopen(req, timeout=5) as response:
-        data = json.loads(response.read().decode())
-
-    commits = []
-    for item in data[:limit]:
-        details = item.get('commit', {})
-        message = (details.get('message') or '').strip().splitlines()
-        date = (details.get('author') or {}).get('date') or (details.get('committer') or {}).get('date', '')
-        commits.append({
-            'hash': (item.get('sha') or '')[:7],
-            'message': message[0] if message else '(no message)',
-            'date': _relative_time(date),
-            'iso_date': date,
-            'url': item.get('html_url') or f'https://github.com/{COMMITS_REPO}/commit/{item.get("sha", "")}',
-        })
-    return commits
-
-
-def _commits_from_git(limit):
-    """Local fallback for development, where .git is available."""
-    output = subprocess.check_output(
-        ['git', 'log', '-n', str(limit), '--pretty=format:%h|%aI|%s'],
-        stderr=subprocess.DEVNULL,
-    ).decode('utf-8')
-
-    commits = []
-    for line in output.strip().splitlines():
-        parts = line.split('|', 2)
-        if len(parts) == 3:
-            commits.append({
-                'hash': parts[0],
-                'message': parts[2],
-                'date': _relative_time(parts[1]),
-                'iso_date': parts[1],
-                'url': f'https://github.com/{COMMITS_REPO}/commit/{parts[0]}',
-            })
-    return commits
-
-
-def get_recent_commits(limit=3):
-    """Return the latest commits, cached to stay well under API rate limits."""
-    now = time.time()
-    if _COMMITS_CACHE['commits'] is not None and now < _COMMITS_CACHE['expires']:
-        return _COMMITS_CACHE['commits'][:limit]
-
-    commits = []
-    for fetch in (_commits_from_github, _commits_from_git):
-        try:
-            commits = fetch(limit)
-        except Exception:
-            commits = []
-        if commits:
-            break
-
-    _COMMITS_CACHE['commits'] = commits
-    # Retry quickly after a failure, but don't hammer the API on success.
-    _COMMITS_CACHE['expires'] = now + (600 if commits else 60)
-    return commits
-
-
-def get_recent_actions(limit=15):
-    """Return recent GitHub Actions runs, cached to spare the API quota."""
-    now = time.time()
-    if _ACTIONS_CACHE['actions'] is not None and now < _ACTIONS_CACHE['expires']:
-        return _ACTIONS_CACHE['actions'][:limit]
-
-    actions = []
-    try:
-        url = f'https://api.github.com/repos/{COMMITS_REPO}/actions/runs?per_page={limit}'
-        req = urllib.request.Request(url, headers=_github_headers())
-        with urllib.request.urlopen(req, timeout=5) as response:
-            data = json.loads(response.read().decode())
-        for run in data.get('workflow_runs', []):
-            actions.append({
-                'name': run.get('name'),
-                'status': run.get('status'),
-                'conclusion': run.get('conclusion'),
-                'created_at': run.get('created_at', '')[:10],
-                'html_url': run.get('html_url'),
-            })
-    except Exception:
-        actions = []
-
-    _ACTIONS_CACHE['actions'] = actions
-    _ACTIONS_CACHE['expires'] = now + (600 if actions else 60)
-    return actions
-
-
 @app.route('/site-log')
 def site_log():
     commits = get_recent_commits(limit=3)

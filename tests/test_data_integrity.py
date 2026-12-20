@@ -279,3 +279,20 @@ def test_awards_datasets_and_packages_schema_invariants():
             )
             pkg_slugs.append(pkg['slug'])
         assert len(pkg_slugs) == len(set(pkg_slugs)), f'Duplicate {ecosystem} package slugs found'
+
+
+def test_openalex_stats_schema_invariants():
+    stats = _read_json('data/stats/openalex.json')
+    assert isinstance(stats.get('openalex_id'), str) and stats['openalex_id'].startswith('A')
+    assert isinstance(stats.get('openalex_url'), str) and stats['openalex_url'].startswith('https://openalex.org/')
+    assert isinstance(stats.get('cited_by_count'), int) and stats['cited_by_count'] > 0
+    assert isinstance(stats.get('h_index'), int) and stats['h_index'] > 0
+    assert isinstance(stats.get('i10_index'), int) and stats['i10_index'] > 0
+    datetime.date.fromisoformat(stats['date_retrieval'])
+
+    cites_per_year = stats.get('cites_per_year')
+    assert isinstance(cites_per_year, dict) and len(cites_per_year) >= 2
+    for year, count in cites_per_year.items():
+        assert isinstance(year, str) and len(year) == 4 and year.isdigit()
+        assert isinstance(count, int) and count >= 0
+
