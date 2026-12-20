@@ -9,5 +9,14 @@
     "link": "https://periodicos.fgv.br/rbfin/article/view/7434",
     "image": "static/img/2013_RBFIN_Comunalidades na Liquidez.jpg",
     "impact_factor": "",
-    "issn": "1984-5146"
+    "issn": "1984-5146",
+    "openalex_id": "W1842251716",
+    "cited_by_count_openalex": 11,
+    "open_access": true,
+    "open_access_url": "http://bibliotecadigital.fgv.br/ojs/index.php/rbfin/article/download/7434/12177",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Financial Risk and Volatility Modeling",
+        "Stochastic processes and financial applications"
+    ]
 }

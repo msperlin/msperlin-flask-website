@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1016/j.frl.2026.110161",
     "image": "static/img/2025_FRL_Can AI beat a naive portf.jpg",
     "impact_factor": "6.9",
-    "issn": "1544-6131"
+    "issn": "1544-6131",
+    "openalex_id": "W7162781767",
+    "cited_by_count_openalex": 2,
+    "open_access": true,
+    "open_access_url": "https://doi.org/10.2139/ssrn.6108946",
+    "topics": [
+        "Auditing, Earnings Management, Governance",
+        "Financial Reporting and XBRL",
+        "Computational and Text Analysis Methods"
+    ]
 }

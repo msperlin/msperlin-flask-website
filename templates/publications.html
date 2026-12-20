@@ -5,8 +5,14 @@
     <h1>Publications</h1>
 
     <p class="gs-stats">
-        <a href="https://scholar.google.com/citations?hl=en&user=n3LTk-UAAAAJ">Google Scholar Statistics</a><br>
-        <small>(last update at {{ gscholar_stats.date_retrieval }})</small>
+        <a href="https://scholar.google.com/citations?hl=en&user=n3LTk-UAAAAJ" target="_blank" rel="noopener noreferrer">Google Scholar Statistics</a>
+        <small>(updated {{ gscholar_stats.date_retrieval }})</small>
+        {% if openalex_stats and openalex_stats.cited_by_count %}
+        <br>
+        <a href="{{ openalex_stats.openalex_url }}" target="_blank" rel="noopener noreferrer">OpenAlex</a>:
+        {{ "{:,}".format(openalex_stats.cited_by_count) }} citations · h-index {{ openalex_stats.h_index }} · i10-index {{ openalex_stats.i10_index }}
+        <small>(updated {{ openalex_stats.date_retrieval }})</small>
+        {% endif %}
     </p>
 
     <div class="stats-container reveal" data-stagger>
@@ -45,7 +51,11 @@
     {% if chart_citations %}
     <div class="chart-card reveal">
         <h3>Citations over time</h3>
+        {% if chart_citations_source == 'openalex' and openalex_stats %}
+        <p class="chart-help">Annual citations tracked by <a href="{{ openalex_stats.openalex_url }}" target="_blank" rel="noopener noreferrer">OpenAlex</a> (updated {{ openalex_stats.date_retrieval }}).</p>
+        {% else %}
         <p class="chart-help">Google Scholar citations, as recorded by the update scripts.</p>
+        {% endif %}
         <div class="chart-wrap chart-wrap-compact"><canvas id="citationHistoryChart" data-chart-canvas
                 aria-label="Line chart of citations over time" role="img"></canvas></div>
         <script nonce="{{ csp_nonce }}" type="application/json" data-chart="citationHistoryChart">{{ chart_citations | safe }}</script>
@@ -71,6 +81,7 @@
         <select data-pub-sort aria-label="Sort publications">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
+            <option value="citations">Most cited (OpenAlex)</option>
             <option value="if">Impact Factor (high to low)</option>
         </select>
         <button class="pub-clear" type="button" data-pub-clear>Clear</button>
@@ -83,8 +94,10 @@
     <ul class="item-list" id="pubList" data-stagger>
         {% for pub in publications %}
         {% set c = citation_strings(pub) %}
+        {% set pub_citations = pub.cited_by_count_openalex if pub.cited_by_count_openalex is not none else (pub.cited_by_count or 0) %}
         <li class="item-card publication-item reveal" data-year="{{ pub.year }}"
             data-impact-factor="{{ pub.impact_factor or 0 }}"
+            data-citations="{{ pub_citations }}"
             data-search="{{ (pub.title ~ ' ' ~ (pub.authors or '') ~ ' ' ~ (pub.journal or '')) | lower }}">
             <div class="publication-content">
                 <h2><a href="{{ url_for('publication_detail', slug=pub.slug) }}">{{ pub.title }}</a></h2>
@@ -93,9 +106,12 @@
                 {% endif %}
                 <p class="meta">{{ pub.year }} | {{ pub.journal }} {% if pub.issn %}| ISSN: {{ pub.issn }} {% endif %}{%
                     if pub.impact_factor %} | IF: {{ pub.impact_factor
-                    }}{% endif %}
+                    }}{% endif %}{% if pub_citations %} | Citations: {{ pub_citations }}{% endif %}
                     {% if pub.link %}| <a href="{{ pub.link }}" target="_blank"
                         rel="noopener noreferrer">Publisher<span class="visually-hidden"> (opens in a new
+                            tab)</span></a>{% endif %}
+                    {% if pub.open_access_url %}| <a href="{{ pub.open_access_url }}" target="_blank"
+                        rel="noopener noreferrer">Open Access<span class="visually-hidden"> (opens in a new
                             tab)</span></a>{% endif %}
                     <button class="cite-btn" data-title="{{ pub.title }}" data-bibtex="{{ c.bibtex }}"
                         data-apa="{{ c.apa }}" data-abnt="{{ c.abnt }}" data-chicago="{{ c.chicago }}"

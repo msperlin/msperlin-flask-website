@@ -422,6 +422,11 @@ def test_publication_ris_export_and_sort_controls(client):
     pubs_page = html(client.get('/publications'))
     assert 'data-pub-sort' in pubs_page
     assert 'data-impact-factor=' in pubs_page
+    assert 'data-citations=' in pubs_page
+    assert 'value="citations"' in pubs_page
+    assert 'citationHistoryChart' in pubs_page
+    assert 'OpenAlex' in pubs_page
+    assert 'Open Access' in pubs_page
 
 
 def test_search_matches_slide_descriptions(client):

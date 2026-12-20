@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1093/reseval/rvag019",
     "image": "static/img/2026_cover_Research_Evaluation.jpg",
     "impact_factor": "2.0",
-    "issn": "0958-2029"
+    "issn": "0958-2029",
+    "openalex_id": "W7147360127",
+    "cited_by_count_openalex": 1,
+    "open_access": true,
+    "open_access_url": "https://lume.ufrgs.br/bitstream/10183/308641/1/001304626.pdf",
+    "topics": [
+        "scientometrics and bibliometrics research",
+        "Academic Publishing and Open Access",
+        "Psychology Research and Bibliometrics"
+    ]
 }

@@ -9,5 +9,14 @@
     "link": "https://periodicos.fgv.br/rbfin/article/view/57891",
     "image": "static/img/2017_RBFIN_Análise de Integração Fin.jpg",
     "impact_factor": "",
-    "issn": "1984-5146"
+    "issn": "1984-5146",
+    "openalex_id": "W2610346989",
+    "cited_by_count_openalex": 0,
+    "open_access": true,
+    "open_access_url": "http://bibliotecadigital.fgv.br/ojs/index.php/rbfin/article/download/57891/65695",
+    "topics": [
+        "Financial Risk and Volatility Modeling",
+        "Global Financial Crisis and Policies",
+        "Financial Markets and Investment Strategies"
+    ]
 }

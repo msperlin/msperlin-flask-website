@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1016/j.qref.2013.07.001",
     "image": "static/img/2014_QREF_On the Performance of the.jpg",
     "impact_factor": "3.1",
-    "issn": "1878-4259"
+    "issn": "1878-4259",
+    "openalex_id": "W3122294414",
+    "cited_by_count_openalex": 8,
+    "open_access": true,
+    "open_access_url": "https://doi.org/10.2139/ssrn.1891914",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Stock Market Forecasting Methods",
+        "Financial Risk and Volatility Modeling"
+    ]
 }

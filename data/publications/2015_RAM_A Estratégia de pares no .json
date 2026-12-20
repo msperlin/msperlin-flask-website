@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1590/1678-69712015/administracao.v16n2p188-213",
     "image": "static/img/2015_RAM_A Estratégia de pares no .gif",
     "impact_factor": "",
-    "issn": "1678-6971"
+    "issn": "1678-6971",
+    "openalex_id": "W1514424062",
+    "cited_by_count_openalex": 5,
+    "open_access": true,
+    "open_access_url": "https://www.scielo.br/pdf/ram/v16n2/1518-6776-ram-16-02-0188.pdf",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Stock Market Forecasting Methods",
+        "Financial Risk and Volatility Modeling"
+    ]
 }

@@ -26,6 +26,12 @@
         <p class="cv-contact">
             Google Scholar: {{ gscholar_stats.citedby }} citations · h-index {{ gscholar_stats.hindex }} · i10-index
             {{ gscholar_stats.i10index }} (last update {{ gscholar_stats.date_retrieval }}).
+            {% if openalex_stats and openalex_stats.cited_by_count %}
+            <br>
+            <a href="{{ openalex_stats.openalex_url }}">OpenAlex</a>: {{ openalex_stats.cited_by_count }} citations ·
+            h-index {{ openalex_stats.h_index }} · i10-index {{ openalex_stats.i10_index }} (last update
+            {{ openalex_stats.date_retrieval }}).
+            {% endif %}
         </p>
     </section>
 

@@ -9,5 +9,13 @@
     "link": "https://doi.org/10.1016/j.jeconbus.2024.106224",
     "image": "static/img/2024_JEB_Pricing efficiency in cry.jpg",
     "impact_factor": "3.4",
-    "issn": "0148-6195"
+    "issn": "0148-6195",
+    "openalex_id": "W4405323970",
+    "cited_by_count_openalex": 10,
+    "open_access": false,
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Blockchain Technology Applications and Security",
+        "Stock Market Forecasting Methods"
+    ]
 }

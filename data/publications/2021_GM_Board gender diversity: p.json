@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1108/GM-06-2019-0088",
     "image": "static/img/2021_GM_Board gender diversity: p.png",
     "impact_factor": "2.6",
-    "issn": "1754-2421"
+    "issn": "1754-2421",
+    "openalex_id": "W3145933576",
+    "cited_by_count_openalex": 105,
+    "open_access": true,
+    "open_access_url": "http://hdl.handle.net/10183/242207",
+    "topics": [
+        "Gender Diversity and Inequality",
+        "Corporate Finance and Governance",
+        "Gender Politics and Representation"
+    ]
 }

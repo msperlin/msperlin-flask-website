@@ -157,6 +157,15 @@ def load_data(filename):
     with open(filepath, 'r', encoding='utf-8') as f:
         return json.load(f)
 
+
+def load_optional_data(filename, default=None):
+    filepath = os.path.join('data', filename)
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {} if default is None else default
+
 def load_data_from_folder(folder_path):
     data_list = []
     full_path = os.path.join('data', folder_path)
@@ -731,9 +740,10 @@ def _publications_by_year_chart(publications_data):
     })
 
 
-def _citation_history_chart(stats):
-    """Line chart of Google Scholar citations over time, when enough history exists."""
-    cites_per_year = stats.get('cites_per_year') or {}
+def _citation_history_chart(stats, openalex_stats=None):
+    """Line chart of citations over time, preferring OpenAlex annual series when available."""
+    oa_cites = (openalex_stats or {}).get('cites_per_year') or {}
+    cites_per_year = oa_cites if (isinstance(oa_cites, dict) and len(oa_cites) >= 2) else (stats.get('cites_per_year') or {})
     history = stats.get('history') or []
 
     if isinstance(cites_per_year, dict) and len(cites_per_year) >= 2:
@@ -743,7 +753,7 @@ def _citation_history_chart(stats):
             "data": {
                 "labels": years,
                 "datasets": [{
-                    "label": "Citations",
+                    "label": "Citations per year",
                     "data": [cites_per_year.get(year, 0) for year in years],
                 }],
             },
@@ -1020,8 +1030,11 @@ def publications():
     # distinct years for the filter dropdown (newest first)
     years = sorted({str(p.get('year')) for p in publications_data if p.get('year')}, reverse=True)
 
-    # add gscholar stats
+    # add gscholar and openalex stats
     gscholar_stats = load_data('stats/gscholar.json')
+    openalex_stats = load_optional_data('stats/openalex.json')
+    oa_cites_per_year = openalex_stats.get('cites_per_year') or {}
+    chart_citations_source = 'openalex' if (isinstance(oa_cites_per_year, dict) and len(oa_cites_per_year) >= 2) else 'gscholar'
 
     return render_template(
         'publications.html', 
@@ -1032,8 +1045,10 @@ def publications():
         total_publications_with_if=total_publications_with_if,
         avg_if=avg_if,
         chart_pubs_by_year=_publications_by_year_chart(publications_data),
-        chart_citations=_citation_history_chart(gscholar_stats),
+        chart_citations=_citation_history_chart(gscholar_stats, openalex_stats),
+        chart_citations_source=chart_citations_source,
         gscholar_stats = gscholar_stats,
+        openalex_stats=openalex_stats,
         description="Academic publications by Marcelo S. Perlin in finance and data science.")
 
 
@@ -2193,6 +2208,7 @@ def cv():
                            awards=awards_data, code=code_data[:10],
                            slides=slides_data, news=news_data,
                            gscholar_stats=load_data('stats/gscholar.json'),
+                           openalex_stats=load_optional_data('stats/openalex.json'),
                            description="Curriculum vitae of Marcelo S. Perlin: education, publications, books, awards and software.")
 
 
@@ -2613,6 +2629,7 @@ def llms_full_txt():
     """Expanded single-file Markdown knowledge base of the entire site for LLMs."""
     about = load_data('about.json')
     gscholar = load_data('stats/gscholar.json')
+    openalex = load_optional_data('stats/openalex.json')
     research_data = get_research()
     mcp_data = get_mcp_data()
 
@@ -2627,11 +2644,17 @@ def llms_full_txt():
         f"- **Email:** {about.get('email', '')}",
         f"- **ORCID:** {about.get('orcid_link', '')}",
         f"- **Google Scholar:** {gscholar.get('citedby', '')} citations, h-index {gscholar.get('hindex', '')}, i10-index {gscholar.get('i10index', '')} (updated {gscholar.get('date_retrieval', '')})",
+    ]
+    if openalex.get('cited_by_count') is not None:
+        lines.append(
+            f"- **OpenAlex:** {openalex.get('cited_by_count', '')} citations, h-index {openalex.get('h_index', '')}, i10-index {openalex.get('i10_index', '')} (updated {openalex.get('date_retrieval', '')})"
+        )
+    lines.extend([
         f"- **GitHub:** {about.get('github_link', '')}",
         '',
         '## Research Themes',
         '',
-    ]
+    ])
     for theme in research_data.get('themes') or []:
         lines.append(f"### {theme.get('title', '')}")
         lines.append(theme.get('summary', ''))

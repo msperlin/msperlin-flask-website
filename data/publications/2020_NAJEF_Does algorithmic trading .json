@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1016/j.najef.2020.101243",
     "image": "static/img/2020_NAJEF_Does algorithmic trading .jpg",
     "impact_factor": "3.9",
-    "issn": "1879-0860"
+    "issn": "1879-0860",
+    "openalex_id": "W3036661612",
+    "cited_by_count_openalex": 9,
+    "open_access": true,
+    "open_access_url": "https://doi.org/10.2139/ssrn.3413130",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "FinTech, Crowdfunding, Digital Finance",
+        "Financial Risk and Volatility Modeling"
+    ]
 }

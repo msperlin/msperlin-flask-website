@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1590/1982-7849rac2017150329",
     "image": "static/img/2017_RAC_Análise do Perfil dos Aca.jpg",
     "impact_factor": "",
-    "issn": "1982-7849"
+    "issn": "1982-7849",
+    "openalex_id": "W2573632902",
+    "cited_by_count_openalex": 23,
+    "open_access": true,
+    "open_access_url": "https://www.scielo.br/pdf/rac/v21n1/1415-6555-rac-21-01-00062.pdf",
+    "topics": [
+        "scientometrics and bibliometrics research",
+        "Higher Education in Latin America",
+        "Psychology Research and Bibliometrics"
+    ]
 }

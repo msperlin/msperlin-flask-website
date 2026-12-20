@@ -9,5 +9,14 @@
     "link": "https://periodicos.fgv.br/rbfin/article/view/47157",
     "image": "static/img/2015_RBFIN_Os pesquisadores, as publ.jpg",
     "impact_factor": "",
-    "issn": "1984-5146"
+    "issn": "1984-5146",
+    "openalex_id": "W2161473626",
+    "cited_by_count_openalex": 6,
+    "open_access": true,
+    "open_access_url": "http://bibliotecadigital.fgv.br/ojs/index.php/rbfin/article/download/47157/56023",
+    "topics": [
+        "scientometrics and bibliometrics research",
+        "Psychology Research and Bibliometrics",
+        "Higher Education in Latin America"
+    ]
 }

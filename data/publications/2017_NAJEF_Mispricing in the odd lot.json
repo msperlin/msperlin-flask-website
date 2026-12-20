@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1016/j.najef.2017.08.006",
     "image": "static/img/2017_NAJEF_Mispricing in the odd lot.jpg",
     "impact_factor": "3.9",
-    "issn": "1879-0860"
+    "issn": "1879-0860",
+    "openalex_id": "W2727162462",
+    "cited_by_count_openalex": 5,
+    "open_access": true,
+    "open_access_url": "https://doi.org/10.2139/ssrn.2990468",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Stochastic processes and financial applications",
+        "Corporate Finance and Governance"
+    ]
 }

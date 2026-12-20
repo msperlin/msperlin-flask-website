@@ -9,5 +9,14 @@
     "link": "http://read.adm.ufrgs.br/",
     "image": "",
     "impact_factor": "",
-    "issn": "1413-2311"
+    "issn": "1413-2311",
+    "openalex_id": "W1920426656",
+    "cited_by_count_openalex": 1,
+    "open_access": true,
+    "open_access_url": "https://seer.ufrgs.br/index.php/read/article/download/40639/25849",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Stock Market Forecasting Methods",
+        "Complex Systems and Time Series Analysis"
+    ]
 }

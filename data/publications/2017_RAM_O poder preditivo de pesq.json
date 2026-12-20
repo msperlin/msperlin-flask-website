@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1590/1678-69712017/administracao.v18n2p184-210",
     "image": "static/img/2017_RAM_O poder preditivo de pesq.gif",
     "impact_factor": "",
-    "issn": "1678-6971"
+    "issn": "1678-6971",
+    "openalex_id": "W2684711057",
+    "cited_by_count_openalex": 13,
+    "open_access": true,
+    "open_access_url": "https://www.scielo.br/pdf/ram/v18n2/1678-6971-ram-18-02-0184.pdf",
+    "topics": [
+        "Financial Markets and Investment Strategies",
+        "Stock Market Forecasting Methods",
+        "Financial Risk and Volatility Modeling"
+    ]
 }

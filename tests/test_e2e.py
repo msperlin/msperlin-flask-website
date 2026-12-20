@@ -578,6 +578,15 @@ def test_publications_filter_sort_and_clear(page, live_server):
     )
     assert ifs == sorted(ifs, reverse=True)
 
+    # Sort by OpenAlex citations -> citation counts should be non-increasing
+    sort_select.select_option('citations')
+    assert 'sort=citations' in page.url
+    cites = page.locator('#pubList .publication-item').evaluate_all(
+        'els => els.map(el => parseInt(el.dataset.citations || "0", 10))'
+    )
+    assert cites == sorted(cites, reverse=True)
+    assert cites[0] > 0
+
 
 def test_publications_cite_modal_and_downloads(page, live_server):
     page.goto(live_server + '/publications')

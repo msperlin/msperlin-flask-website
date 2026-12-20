@@ -311,6 +311,11 @@
                 if (mode === 'oldest') {
                     return yearA - yearB;
                 }
+                if (mode === 'citations') {
+                    var citesA = parseInt(a.dataset.citations || '0', 10) || 0;
+                    var citesB = parseInt(b.dataset.citations || '0', 10) || 0;
+                    if (citesB !== citesA) { return citesB - citesA; }
+                }
                 if (mode === 'if') {
                     var ifA = parseFloat(a.dataset.impactFactor || '0') || 0;
                     var ifB = parseFloat(b.dataset.impactFactor || '0') || 0;

@@ -1,0 +1,157 @@
+{
+  "openalex_id": "A5054466648",
+  "openalex_url": "https://openalex.org/A5054466648",
+  "orcid": "https://orcid.org/0000-0002-9839-4268",
+  "display_name": "Marcelo Scherer Perlin",
+  "works_count": 94,
+  "cited_by_count": 1229,
+  "h_index": 16,
+  "i10_index": 24,
+  "two_yr_mean_citedness": 2.8,
+  "cites_per_year": {
+    "2012": 12,
+    "2013": 29,
+    "2014": 37,
+    "2015": 37,
+    "2016": 46,
+    "2017": 53,
+    "2018": 56,
+    "2019": 58,
+    "2020": 87,
+    "2021": 107,
+    "2022": 109,
+    "2023": 128,
+    "2024": 132,
+    "2025": 169,
+    "2026": 142
+  },
+  "counts_by_year": [
+    {
+      "year": 2005,
+      "works_count": 1,
+      "oa_works_count": 1,
+      "cited_by_count": 0
+    },
+    {
+      "year": 2006,
+      "works_count": 1,
+      "oa_works_count": 1,
+      "cited_by_count": 0
+    },
+    {
+      "year": 2007,
+      "works_count": 2,
+      "oa_works_count": 2,
+      "cited_by_count": 0
+    },
+    {
+      "year": 2009,
+      "works_count": 1,
+      "oa_works_count": 1,
+      "cited_by_count": 0
+    },
+    {
+      "year": 2010,
+      "works_count": 2,
+      "oa_works_count": 1,
+      "cited_by_count": 0
+    },
+    {
+      "year": 2011,
+      "works_count": 2,
+      "oa_works_count": 1,
+      "cited_by_count": 0
+    },
+    {
+      "year": 2012,
+      "works_count": 3,
+      "oa_works_count": 3,
+      "cited_by_count": 12
+    },
+    {
+      "year": 2013,
+      "works_count": 4,
+      "oa_works_count": 4,
+      "cited_by_count": 29
+    },
+    {
+      "year": 2014,
+      "works_count": 0,
+      "oa_works_count": 0,
+      "cited_by_count": 37
+    },
+    {
+      "year": 2015,
+      "works_count": 2,
+      "oa_works_count": 2,
+      "cited_by_count": 37
+    },
+    {
+      "year": 2016,
+      "works_count": 10,
+      "oa_works_count": 9,
+      "cited_by_count": 46
+    },
+    {
+      "year": 2017,
+      "works_count": 9,
+      "oa_works_count": 8,
+      "cited_by_count": 53
+    },
+    {
+      "year": 2018,
+      "works_count": 5,
+      "oa_works_count": 4,
+      "cited_by_count": 56
+    },
+    {
+      "year": 2019,
+      "works_count": 5,
+      "oa_works_count": 3,
+      "cited_by_count": 58
+    },
+    {
+      "year": 2020,
+      "works_count": 10,
+      "oa_works_count": 7,
+      "cited_by_count": 87
+    },
+    {
+      "year": 2021,
+      "works_count": 13,
+      "oa_works_count": 9,
+      "cited_by_count": 107
+    },
+    {
+      "year": 2022,
+      "works_count": 6,
+      "oa_works_count": 6,
+      "cited_by_count": 109
+    },
+    {
+      "year": 2023,
+      "works_count": 1,
+      "oa_works_count": 1,
+      "cited_by_count": 128
+    },
+    {
+      "year": 2024,
+      "works_count": 4,
+      "oa_works_count": 2,
+      "cited_by_count": 132
+    },
+    {
+      "year": 2025,
+      "works_count": 6,
+      "oa_works_count": 5,
+      "cited_by_count": 169
+    },
+    {
+      "year": 2026,
+      "works_count": 7,
+      "oa_works_count": 7,
+      "cited_by_count": 142
+    }
+  ],
+  "date_retrieval": "2026-12-20"
+}

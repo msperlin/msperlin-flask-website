@@ -9,5 +9,14 @@
     "link": "https://doi.org/10.1016/j.joi.2016.11.002",
     "image": "static/img/2017_JI_The Brazilian scientific .jpg",
     "impact_factor": "3.5",
-    "issn": "1875-5879"
+    "issn": "1875-5879",
+    "openalex_id": "W2550521721",
+    "cited_by_count_openalex": 46,
+    "open_access": true,
+    "open_access_url": "http://dspace.ucuenca.edu.ec/handle/123456789/29179",
+    "topics": [
+        "scientometrics and bibliometrics research",
+        "Psychology Research and Bibliometrics",
+        "Web visibility and informetrics"
+    ]
 }
