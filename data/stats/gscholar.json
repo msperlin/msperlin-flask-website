@@ -17,11 +17,19 @@
   ],
   "email_domain": "@ufrgs.br",
   "homepage": "https://msperlin.com/",
-  "citedby": 1693,
-  "citedby5y": 999,
+  "citedby": 1729,
+  "citedby5y": 1029,
   "hindex": 18,
   "hindex5y": 14,
-  "i10index": 25,
-  "i10index5y": 19,
-  "date_retrieval": "2026-11-08"
+  "i10index": 27,
+  "i10index5y": 21,
+  "date_retrieval": "2026-12-20",
+  "history": [
+    {
+      "date": "2026-12",
+      "citedby": 1729,
+      "hindex": 18,
+      "i10index": 27
+    }
+  ]
 }
