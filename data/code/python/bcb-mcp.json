@@ -4,10 +4,10 @@
     "link": "https://github.com/msperlin/bcb-mcp",
     "github_link": "https://github.com/msperlin/bcb-mcp",
     "pypi_link": "https://pypi.org/project/bcb-mcp/",
-    "number_of_downloads": 289,
-    "downloads_last_month": 289,
-    "total_downloads": 412,
-    "updated_at": "2026-12-13 15:21:57",
+    "number_of_downloads": 379,
+    "downloads_last_month": 379,
+    "total_downloads": 534,
+    "updated_at": "2026-12-20 07:29:11",
     "github_repo": "msperlin/bcb-mcp",
     "github_stars": 4,
     "github_forks": 0,
@@ -29,8 +29,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 289,
-            "total_downloads": 412
+            "downloads_last_month": 379,
+            "total_downloads": 534
         }
     ]
 }
