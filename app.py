@@ -1091,7 +1091,6 @@ def code_r():
     })
 
     return render_template('code_r.html', title='Code (R)', code_r=code_data_r, chart_r_downloads=chart_r_downloads,
-                           chart_r_trend=download_trend_chart(code_data_r, 'title'),
                            total_monthly_downloads=total_monthly_downloads,
                            total_all_time_downloads=total_all_time_downloads,
                            total_stars=total_stars,
@@ -1128,7 +1127,6 @@ def code_python():
 
     return render_template('code_python.html', title='Code (Python)', code_python=code_data_python,
                            chart_python_downloads=chart_python_downloads,
-                           chart_python_trend=download_trend_chart(code_data_python, 'name'),
                            total_monthly_downloads=total_monthly_downloads,
                            total_all_time_downloads=total_all_time_downloads,
                            total_stars=total_stars,

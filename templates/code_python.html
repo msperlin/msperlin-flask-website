@@ -45,16 +45,6 @@
         <script nonce="{{ csp_nonce }}" type="application/json" data-chart="pythonDownloadsChart">{{ chart_python_downloads | safe }}</script>
     </div>
 
-    {% if chart_python_trend %}
-    <div class="chart-card reveal">
-        <h3>Downloads over time</h3>
-        <p class="chart-help">Monthly downloads of the most popular packages, as recorded by the update scripts.</p>
-        <div class="chart-wrap"><canvas id="pythonTrendChart" data-chart-canvas
-                aria-label="Line chart of monthly Python package downloads over time" role="img"></canvas></div>
-        <script nonce="{{ csp_nonce }}" type="application/json" data-chart="pythonTrendChart">{{ chart_python_trend | safe }}</script>
-    </div>
-    {% endif %}
-
     <div class="pub-controls">
         <label class="field">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

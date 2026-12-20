@@ -226,29 +226,6 @@ def test_json_ld_blocks_are_valid_json(client):
     assert found >= 3
 
 
-def test_trend_chart_card_renders_with_history(client, monkeypatch):
-    original = site.load_data_from_folder
-
-    def fake_loader(folder):
-        if folder == 'code/r':
-            return [{
-                'title': 'fakepkg',
-                'description': 'test',
-                'number_of_downloads': 12,
-                'total_downloads': 100,
-                'history': [
-                    {'date': '2026-01', 'downloads_last_month': 10},
-                    {'date': '2026-02', 'downloads_last_month': 12},
-                ],
-            }]
-        return original(folder)
-
-    monkeypatch.setattr(site, 'load_data_from_folder', fake_loader)
-    page = html(client.get('/code/r'))
-    assert 'rTrendChart' in page
-    assert 'Jan 2026' in page
-
-
 @pytest.mark.parametrize('path', [
     '/books/../app.py',
     '/books/../requirements.txt',
