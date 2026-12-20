@@ -223,8 +223,22 @@ def test_books_schema_invariants():
         assert isinstance(year, int) and 1990 <= year <= 2100, (
             f'{stem}: book year must be an int, got {year!r}'
         )
+        assert isinstance(book.get('language'), str) and book['language'].strip(), (
+            f'{stem}: missing explicit language'
+        )
+        cover = book.get('cover_image') or ''
+        assert not cover or cover.startswith('/'), f'{stem}: cover_image must start with "/"'
+        for ref in book.get('related_packages') or []:
+            assert site.get_package(ref.get('ecosystem'), ref.get('slug')) is not None, (
+                f"{stem}: references missing package {ref.get('ecosystem')}/{ref.get('slug')}"
+            )
+        for ds_slug in book.get('related_datasets') or []:
+            assert site.get_dataset(ds_slug) is not None, (
+                f"{stem}: references missing dataset '{ds_slug}'"
+            )
         slugs.append(book['slug'])
     assert len(slugs) == len(set(slugs)), 'Duplicate book slugs found'
+    assert sum(1 for book in books if book.get('featured')) <= 1, 'At most one book may be featured'
 
 
 def test_news_schema_invariants():

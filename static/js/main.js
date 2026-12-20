@@ -411,6 +411,66 @@
         apply(false);
     }
 
+    /* ------------------------------------------------------- Book filtering */
+    // Progressive enhancement for /books: all books stay visible without JS;
+    // the language pills only narrow down the server-rendered list.
+    function initBookFilter() {
+        var section = document.querySelector('[data-book-filter]');
+        if (!section) { return; }
+
+        var buttons = Array.prototype.slice.call(section.querySelectorAll('[data-book-lang]'));
+        var items = Array.prototype.slice.call(section.querySelectorAll('[data-book-item]'));
+        var counter = section.querySelector('[data-book-count]');
+        var empty = section.querySelector('[data-book-empty]');
+        if (!buttons.length || !items.length) { return; }
+        var total = items.length;
+
+        function apply(code, updateUrl) {
+            var shown = 0;
+            items.forEach(function (item) {
+                var visible = (code === 'all' || item.getAttribute('data-lang') === code);
+                item.hidden = !visible;
+                if (visible) { shown += 1; }
+            });
+            buttons.forEach(function (btn) {
+                var active = btn.getAttribute('data-book-lang') === code;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            if (counter) { counter.textContent = shown + ' of ' + total + ' shown'; }
+            if (empty) { empty.hidden = shown !== 0; }
+            if (updateUrl) {
+                try {
+                    if (window.history && window.history.replaceState) {
+                        var nextParams = new URLSearchParams(window.location.search);
+                        if (code === 'all') { nextParams.delete('lang'); } else { nextParams.set('lang', code); }
+                        var qs = nextParams.toString();
+                        window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
+                    }
+                } catch (err) { /* ignore */ }
+            }
+        }
+
+        var initial = 'all';
+        try {
+            var params = new URLSearchParams(window.location.search);
+            var requested = params.get('lang');
+            if (requested && buttons.some(function (btn) {
+                return btn.getAttribute('data-book-lang') === requested;
+            })) {
+                initial = requested;
+            }
+        } catch (err) { /* ignore */ }
+
+        buttons.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                apply(btn.getAttribute('data-book-lang') || 'all', true);
+            });
+        });
+
+        apply(initial, false);
+    }
+
     /* -------------------------------------------------------- Pkg filtering */
     function initPkgFilter() {
         var section = document.querySelector('[data-pkg-filter]');
@@ -780,6 +840,7 @@
         stagger();
         observeReveals();
         initPubFilter();
+        initBookFilter();
         initPkgFilter();
         initSearchTypeFilter();
         renderCharts();

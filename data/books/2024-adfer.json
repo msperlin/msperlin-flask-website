@@ -1,9 +1,27 @@
 {
     "title": "Análise de Dados Financeiros e Econômicos com o R (Terceira Edição)",
     "year": 2021,
+    "language": "PT-BR",
+    "featured": true,
     "publisher": "Amazon KDP (independent publication)",
     "link_amazon": "https://www.amazon.com.br/dp/B08WNC27ZY",
     "link_online": "/books/adfeR/",
     "cover_image": "/static/img/cover-book-adfer.jpg",
-    "summary": "Este livro introduz o leitor ao uso do R e RStudio como plataforma de análise de dados financeiros e econômicos. O livro apresenta toda a base de conhecimento necessária para utilizar o R, desde a sua instalação até a criação de códigos de pesquisa. O livro está organizado com exemplos práticos de uso do código que contextualizam e facilitam o aprendizado em cada etapa do processo. Este livro é recomendado a profissionais e alunos de pós-graduação que tenham interesse em aprender a utilizar o R. Não é necessário nenhum conhecimento prévio de programação para aproveitar o material. Após a leitura, é esperado que o leitor tenha o conhecimento suficiente para desenvolver suas própria pesquisa de forma autônoma, seja essa a confecção de documentos acadêmicos ou então o trabalho de pesquisa em empresas públicas e privadas."
+    "blurb": "O livro-texto completo de R para finanças e economia: da instalação aos modelos econométricos, com exemplos práticos e código reprodutível.",
+    "summary": "Este livro introduz o leitor ao uso do R e RStudio como plataforma de análise de dados financeiros e econômicos. O livro apresenta toda a base de conhecimento necessária para utilizar o R, desde a sua instalação até a criação de códigos de pesquisa. O livro está organizado com exemplos práticos de uso do código que contextualizam e facilitam o aprendizado em cada etapa do processo. Este livro é recomendado a profissionais e alunos de pós-graduação que tenham interesse em aprender a utilizar o R. Não é necessário nenhum conhecimento prévio de programação para aproveitar o material. Após a leitura, é esperado que o leitor tenha o conhecimento suficiente para desenvolver suas própria pesquisa de forma autônoma, seja essa a confecção de documentos acadêmicos ou então o trabalho de pesquisa em empresas públicas e privadas.",
+    "audience": "Profissionais, alunos de pós-graduação e pesquisadores que desejam analisar dados financeiros e econômicos de forma autônoma com o R.",
+    "highlights": [
+        "Fundamentos do R e do RStudio, sem exigir programação prévia",
+        "Importação, limpeza e estruturação de dados financeiros reais",
+        "Gráficos, modelos econométricos e scripts de pesquisa reprodutíveis",
+        "Acesso programático a dados da CVM, do BCB e do Tesouro Direto"
+    ],
+    "related_packages": [
+        {"ecosystem": "r", "slug": "getdfpdata2"},
+        {"ecosystem": "r", "slug": "getfredata"},
+        {"ecosystem": "r", "slug": "gettddata"},
+        {"ecosystem": "r", "slug": "getbcbdata"},
+        {"ecosystem": "r", "slug": "getquandldata"}
+    ],
+    "related_datasets": ["getdfpdata2", "getfredata", "gettddata"]
 }

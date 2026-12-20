@@ -13,7 +13,8 @@
   "inLanguage": {{ (book.language or '') | tojson }},
   "description": {{ (book.summary or '') | tojson }},
   "image": {{ (request.url_root.rstrip('/') ~ cover_path) | tojson }},
-  "url": {{ canonical | tojson }}
+  "url": {{ canonical | tojson }}{% if book.isbn %},
+  "isbn": {{ book.isbn | tojson }}{% endif %}
 }
 </script>
 {% endblock %}
@@ -39,18 +40,27 @@
     </p>
 
     {% if book.amazon_rating %}
-    <div class="rating-container" title="{{ book.amazon_rating }} out of 5 stars">
-        <div class="stars-outer">
+    <div class="rating-container"
+        title="{{ book.amazon_rating_display }} {{ 'de 5 estrelas' if book.is_pt else 'out of 5 stars' }}">
+        <div class="stars-outer" aria-hidden="true">
             <div class="stars-inner" style="width: {{ (book.amazon_rating / 5) * 100 }}%"></div>
         </div>
-        <span class="rating-value">{{ "%.1f"|format(book.amazon_rating) }}</span>
-        <span class="rating-count">({{ book.amazon_ratings_count }} ratings on Amazon)</span>
+        <span class="rating-value">{{ book.amazon_rating_display }}</span>
+        <span class="rating-count">({{ book.amazon_ratings_count }} {{ book.ratings_label }})</span>
     </div>
     {% endif %}
 
-    <div class="pub-links">
-        {% if book.link_amazon %}<a href="{{ book.link_amazon }}">Amazon</a>{% endif %}
-        {% if book.link_online %}<a href="{{ book.link_online }}">Read online</a>{% endif %}
+    <div class="pub-links book-links">
+        {% if book.link_online %}
+        <a class="book-cta" href="{{ book.link_online }}">Read online</a>
+        {% elif book.link_amazon %}
+        <a class="book-cta" href="{{ book.link_amazon }}" target="_blank" rel="noopener noreferrer">Buy on
+            Amazon<span class="visually-hidden"> (opens in a new tab)</span></a>
+        {% endif %}
+        {% if book.link_online and book.link_amazon %}
+        <a href="{{ book.link_amazon }}" target="_blank" rel="noopener noreferrer">Amazon<span class="visually-hidden"> (opens in a new
+                tab)</span></a>
+        {% endif %}
         {% if book.pdf_url %}<a href="{{ book.pdf_url }}">PDF</a>{% endif %}
         {% if book.epub_url %}<a href="{{ book.epub_url }}">EPUB</a>{% endif %}
         {% if book.solutions_url %}<a href="{{ book.solutions_url }}">Solutions</a>{% endif %}
@@ -61,6 +71,20 @@
     {% if book.summary %}
     <h2>About the book</h2>
     <p class="pub-abstract">{{ book.summary }}</p>
+    {% endif %}
+
+    {% if book.audience %}
+    <h2>Who it's for</h2>
+    <p>{{ book.audience }}</p>
+    {% endif %}
+
+    {% if book.highlights %}
+    <h2>What you'll learn</h2>
+    <ul class="book-highlights">
+        {% for item in book.highlights %}
+        <li>{{ item }}</li>
+        {% endfor %}
+    </ul>
     {% endif %}
 
     {% if toc %}
@@ -90,7 +114,61 @@
     </ul>
     {% endif %}
 
+    {% if related_packages or related_datasets %}
+    <section class="book-related">
+        <h2>Code and data for this book</h2>
+        <p>Packages and datasets referenced in the book, available elsewhere on this site:</p>
+        <ul class="book-related-list">
+            {% for pkg in related_packages %}
+            <li>
+                <a href="{{ pkg.url }}">{{ pkg.display_name }}</a>
+                <span class="tag-pill">{{ pkg.ecosystem_label }} package</span>
+                {% if pkg.description %} — {{ pkg.description }}{% endif %}
+            </li>
+            {% endfor %}
+            {% for ds in related_datasets %}
+            <li>
+                <a href="{{ ds.url }}">{{ ds.name }}</a>
+                <span class="tag-pill">Dataset</span>
+                {% if ds.description %} — {{ ds.description | truncate(160) }}{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if book.endorsements %}
+    <section class="book-endorsements">
+        <h2>What readers say</h2>
+        {% for endorsement in book.endorsements %}
+        <blockquote>
+            <p>{{ endorsement.quote }}</p>
+            <footer>— {{ endorsement.source }}</footer>
+        </blockquote>
+        {% endfor %}
+    </section>
+    {% endif %}
+
     <h2>Reference</h2>
     <pre class="pub-bibtex">{{ bibtex }}</pre>
+
+    {% if other_books %}
+    <section class="book-also-by">
+        <h2>Also by Marcelo S. Perlin</h2>
+        <div class="book-mini-grid">
+            {% for other in other_books %}
+            <a class="book-mini-card" href="{{ url_for('book_detail', slug=other.slug) }}">
+                {% if other.cover_image %}
+                <img src="{{ other.cover_image | opt_url }}" alt="" loading="lazy" decoding="async">
+                {% endif %}
+                <span class="book-mini-text">
+                    <strong>{{ other.title }}</strong>
+                    <span class="meta">{{ other.year }} · {{ other.language }}</span>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 </article>
 {% endblock %}

@@ -289,7 +289,6 @@ def test_desktop_header_dropdowns_and_every_nav_link(page, live_server):
     research_items = [
         ('Research Themes', '/research', 'Research'),
         ('Research Articles', '/publications', 'Publications'),
-        ('Books', '/books', 'Books'),
         ('Talk Slides', '/slides', 'Slides'),
     ]
     for link_text, expected_path, expected_h1 in research_items:
@@ -330,7 +329,12 @@ def test_desktop_header_dropdowns_and_every_nav_link(page, live_server):
         expect(page).to_have_url(live_server + expected_path)
         expect(page.locator('h1')).to_contain_text(expected_h1_part)
 
-    # Top-level Consulting, Search icon, Logo back to Home
+    # Top-level Books, Consulting, Search icon, Logo back to Home
+    page.locator('#primary-nav > li > a', has_text='Books').click()
+    expect(page).to_have_url(live_server + '/books')
+    expect(page.locator('h1')).to_have_text('Books')
+    assert page.locator('#menu-research a', has_text='Books').count() == 0
+
     page.locator('#primary-nav > li > a', has_text='Consulting').click()
     expect(page).to_have_url(live_server + '/consulting')
     expect(page.locator('h1')).to_be_visible()
@@ -371,18 +375,18 @@ def test_dropdown_hover_preview_pin_outside_click_and_escape(page, live_server):
     expect(research_btn).to_have_attribute('aria-expanded', 'true')
     expect(research_dd).to_have_attribute('data-hover-preview', 'true')
 
-    page.locator('main h1').hover()
+    page.locator('main h1').hover(position={'x': 2, 'y': 2})
     expect(research_btn).to_have_attribute('aria-expanded', 'false')
 
     # Hover then click pins it open even after moving pointer away
     research_dd.hover()
     research_btn.click()
     expect(research_btn).to_have_attribute('aria-expanded', 'true')
-    page.locator('main h1').hover()
+    page.locator('main h1').hover(position={'x': 2, 'y': 2})
     expect(research_btn).to_have_attribute('aria-expanded', 'true')
 
     # Clicking outside closes pinned dropdown
-    page.locator('main h1').click()
+    page.locator('main h1').click(position={'x': 2, 'y': 2})
     expect(research_btn).to_have_attribute('aria-expanded', 'false')
 
     # Pressing Escape closes an open dropdown and focuses trigger
@@ -775,6 +779,17 @@ def test_publication_detail_interactions_and_cross_links(page, live_server):
 def test_books_detail_and_rendered_online_book(page, live_server):
     page.goto(live_server + '/books')
     _assert_images_loaded(page)
+
+    # Language filter progressively narrows the server-rendered list
+    total = page.locator('[data-book-item]').count()
+    with site.app.test_request_context('/'):
+        en_count = sum(1 for book in site.get_books() if book['language'] == 'EN')
+    page.locator('[data-book-lang="EN"]').click()
+    expect(page.locator('[data-book-lang="EN"]')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('[data-book-count]')).to_have_text(f'{en_count} of {total} shown')
+    assert page.locator('[data-book-item]:visible').count() == en_count
+    page.locator('[data-book-lang="all"]').click()
+    expect(page.locator('[data-book-count]')).to_have_text(f'{total} of {total} shown')
 
     # Click first book title -> book detail page
     first_book_link = page.locator('.item-list .item-card h2 a').first

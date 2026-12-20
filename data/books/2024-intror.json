@@ -1,9 +1,25 @@
 {
     "title": "Introdução ao R - Um guia prático para iniciantes",
     "year": 2024,
+    "language": "PT-BR",
     "publisher": "Amazon KDP (independent publication)",
     "link_amazon": "https://www.amazon.com.br/dp/B0CYN25PD6",
     "link_online": "/books/introR/",
     "cover_image": "/static/img/cover-book-intror.jpg",
-    "summary": "Guia prático e acessível voltado para iniciantes aprenderem a linguagem R e o RStudio para análise de dados, mesmo sem conhecimento prévio de programação. Cobre fundamentos, manipulação de dados com dataframes e conceitos fundamentais de programação estruturados com exemplos práticos reais do mercado financeiro e econômico."
+    "blurb": "Um caminho amigável para começar no R: fundamentos, dataframes e programação com exemplos do mercado financeiro.",
+    "summary": "Guia prático e acessível voltado para iniciantes aprenderem a linguagem R e o RStudio para análise de dados, mesmo sem conhecimento prévio de programação. Cobre fundamentos, manipulação de dados com dataframes e conceitos fundamentais de programação estruturados com exemplos práticos reais do mercado financeiro e econômico.",
+    "audience": "Iniciantes sem experiência em programação que querem aprender R e RStudio para análise de dados.",
+    "highlights": [
+        "Primeiros passos com R e RStudio",
+        "Manipulação de dataframes e conceitos fundamentais de programação",
+        "Exemplos práticos com dados do mercado financeiro e econômico"
+    ],
+    "related_packages": [
+        {"ecosystem": "r", "slug": "getdfpdata2"},
+        {"ecosystem": "r", "slug": "getfredata"},
+        {"ecosystem": "r", "slug": "gettddata"},
+        {"ecosystem": "r", "slug": "getbcbdata"},
+        {"ecosystem": "r", "slug": "getquandldata"}
+    ],
+    "related_datasets": ["getdfpdata2", "getfredata", "gettddata"]
 }

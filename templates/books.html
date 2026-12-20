@@ -1,18 +1,114 @@
 {% extends 'base.html' %}
 
+{% macro book_rating(book) %}
+{% if book.amazon_rating %}
+<div class="rating-container"
+    title="{{ book.amazon_rating_display }} {{ 'de 5 estrelas' if book.is_pt else 'out of 5 stars' }}">
+    <div class="stars-outer" aria-hidden="true">
+        <div class="stars-inner" style="width: {{ (book.amazon_rating / 5) * 100 }}%"></div>
+    </div>
+    <span class="rating-value">{{ book.amazon_rating_display }}</span>
+    <span class="rating-count">({{ book.amazon_ratings_count }} {{ book.ratings_label }})</span>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro book_links(book) %}
+<div class="action-links book-links">
+    {% if book.link_online %}
+    <a class="book-cta" href="{{ book.link_online }}">Read online</a>
+    {% elif book.link_amazon %}
+    <a class="book-cta" href="{{ book.link_amazon }}" target="_blank" rel="noopener noreferrer">Buy on
+        Amazon<span class="visually-hidden"> (opens in a new tab)</span></a>
+    {% endif %}
+    {% if book.link_online and book.link_amazon %}
+    <a href="{{ book.link_amazon }}" target="_blank" rel="noopener noreferrer">Amazon<span class="visually-hidden"> (opens in a new
+            tab)</span></a>
+    {% endif %}
+    {% if book.pdf_url %}
+    <a href="{{ book.pdf_url }}">Online PDF</a>
+    {% endif %}
+    {% if book.epub_url %}
+    <a href="{{ book.epub_url }}">EPUB</a>
+    {% endif %}
+    {% if book.solutions_url %}
+    <a href="{{ book.solutions_url }}">Solutions</a>
+    {% endif %}
+</div>
+{% endmacro %}
+
 {% block content %}
-<section>
+<section class="books-page" data-book-filter>
     <h1>Books</h1>
-    <p>Number of books: {{n_books}}</p>
+    <p class="page-lead">
+        I write books about using R for financial and economic data analysis. You can read most of them online for
+        free, or buy the print and e-book editions on Amazon.
+        <span class="book-count-summary">({{ n_books }} books: {% for lang in languages %}{{ lang.count }} in
+            {{ lang.summary_label }}{% if not loop.last %} and {% endif %}{% endfor %}).</span>
+    </p>
+
+    {% if featured %}
+    {% set cover = img_dims(featured.cover_image) %}
+    <article class="book-featured item-card reveal" id="{{ featured.anchor }}" data-book-item
+        data-lang="{{ featured.language }}">
+        <p class="book-featured-label">Featured book</p>
+        <div class="book-featured-inner">
+            {% if featured.cover_image %}
+            <div class="publication-image book-image book-featured-image">
+                <a class="book-cover-link" href="{{ url_for('book_detail', slug=featured.slug) }}" tabindex="-1"
+                    aria-hidden="true">
+                    <img src="{{ featured.cover_image | opt_url }}"
+                        {% if cover.w %}width="{{ cover.w }}" height="{{ cover.h }}"{% endif %}
+                        alt="Cover of {{ featured.title }}" fetchpriority="high" decoding="async">
+                </a>
+            </div>
+            {% endif %}
+            <div class="publication-content">
+                <h2><a href="{{ url_for('book_detail', slug=featured.slug) }}">{{ featured.title }}</a></h2>
+                <p class="book-badges">
+                    {% if featured.year %}<span class="tag-pill">{{ featured.year }}</span>{% endif %}
+                    {% if featured.language %}<span class="tag-pill">{{ featured.language }}</span>{% endif %}
+                    {% if featured.publisher %}<span class="tag-pill">{{ featured.publisher }}</span>{% endif %}
+                </p>
+                {{ book_rating(featured) }}
+                {% if featured.blurb %}
+                <p class="abstract book-featured-summary">{{ featured.blurb }}</p>
+                {% endif %}
+                {{ book_links(featured) }}
+                <a class="book-more-link" href="{{ url_for('book_detail', slug=featured.slug) }}">Book page, table of
+                    contents &amp; errata&nbsp;→</a>
+            </div>
+        </div>
+    </article>
+    {% endif %}
+
+    <div class="books-section-head">
+        <h2>More books</h2>
+        <div class="search-type-filters book-filter-bar" role="group" aria-label="Filter books by language">
+            <button type="button" class="type-filter-btn is-active" data-book-lang="all"
+                aria-pressed="true">All ({{ n_books }})</button>
+            {% for lang in languages %}
+            <button type="button" class="type-filter-btn" data-book-lang="{{ lang.code }}"
+                aria-pressed="false">{{ lang.label }} ({{ lang.count }})</button>
+            {% endfor %}
+            <span class="result-count" aria-live="polite" aria-atomic="true"
+                data-book-count>{{ n_books }} of {{ n_books }} shown</span>
+        </div>
+    </div>
+
     <ul class="item-list" data-stagger>
-        {% for book in books %}
+        {% for book in list_books %}
         {% set cover = img_dims(book.cover_image) %}
-        {% set cover_path = book.cover_image if (book.cover_image or '').startswith('/') else '/' ~ (book.cover_image or '') %}
-        <li class="item-card publication-item reveal" id="{{ book.anchor }}">
+        <li class="item-card publication-item book-card reveal" id="{{ book.anchor }}" data-book-item
+            data-lang="{{ book.language }}">
             {% if book.cover_image %}
             <div class="publication-image book-image">
-                <img src="{{ book.cover_image | opt_url }}" {% if cover.w %}width="{{ cover.w }}" height="{{ cover.h }}"{% endif %}
-                    alt="Cover of {{ book.title }}" loading="lazy" decoding="async">
+                <a class="book-cover-link" href="{{ url_for('book_detail', slug=book.slug) }}" tabindex="-1"
+                    aria-hidden="true">
+                    <img src="{{ book.cover_image | opt_url }}"
+                        {% if cover.w %}width="{{ cover.w }}" height="{{ cover.h }}"{% endif %} alt=""
+                        loading="lazy" decoding="async">
+                </a>
             </div>
             {% endif %}
             <div class="publication-content">
@@ -21,75 +117,20 @@
                     {% if book.year %}<span class="tag-pill">{{ book.year }}</span>{% endif %}
                     {% if book.language %}<span class="tag-pill">{{ book.language }}</span>{% endif %}
                 </p>
-                <div class="action-links">
-                    <a href="{{ url_for('book_detail', slug=book.slug) }}">Book page</a>
-                    <a href="{{ book.link_amazon }}">Amazon</a>
-                    {% if book.link_online %}
-                    <a href="{{ book.link_online }}">Read Online</a>
-                    {% endif %}
-                    {% if book.pdf_url %}
-                    <a href="{{ book.pdf_url }}">Online PDF</a>
-                    {% endif %}
-                    {% if book.epub_url %}
-                    <a href="{{ book.epub_url }}">EPUB</a>
-                    {% endif %}
-                    {% if book.solutions_url %}
-                    <a href="{{ book.solutions_url }}">Solutions</a>
-                    {% endif %}
-                </div>
-                {% if book.amazon_rating %}
-                <div class="rating-container" title="{{ book.amazon_rating }} out of 5 stars">
-                    <div class="stars-outer">
-                        <div class="stars-inner" style="width: {{ (book.amazon_rating / 5) * 100 }}%"></div>
-                    </div>
-                    {% if 'com.br' in book.link_amazon %}
-                        <span class="rating-value">{{ "%.1f"|format(book.amazon_rating)|replace('.', ',') }}</span>
-                        <span class="rating-count">({{ book.amazon_ratings_count }} avaliações na Amazon)</span>
-                    {% else %}
-                        <span class="rating-value">{{ "%.1f"|format(book.amazon_rating) }}</span>
-                        <span class="rating-count">({{ book.amazon_ratings_count }} ratings on Amazon)</span>
-                    {% endif %}
-                </div>
+                {{ book_rating(book) }}
+                {% if book.blurb or book.summary %}
+                <p class="abstract book-card-summary">{{ book.blurb or book.summary }}</p>
                 {% endif %}
-                {% if book.summary %}
-                <p class="abstract">{{ book.summary }}</p>
-                {% endif %}
+                {{ book_links(book) }}
             </div>
         </li>
         {% endfor %}
     </ul>
 
+    <p class="empty-state" data-book-empty hidden>No books match this language filter.</p>
+
     <script nonce="{{ csp_nonce }}" type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "ItemList",
-      "itemListElement": [
-        {% for book in books %}
-        {% set cover_path = book.cover_image if (book.cover_image or '').startswith('/') else '/' ~ (book.cover_image or '') %}
-        {
-          "@type": "ListItem",
-          "position": {{ loop.index }},
-          "item": {
-            "@type": "Book",
-            "name": {{ book.title | tojson }},
-            "author": {
-              "@type": "Person",
-              "name": "Marcelo S. Perlin"
-            },
-            "datePublished": {{ (book.year | string) | tojson }},
-            "publisher": {{ (book.publisher or '') | tojson }},
-            "image": {{ (request.url_root.rstrip('/') ~ cover_path) | tojson }},
-            "url": {{ url_for('book_detail', slug=book.slug, _external=True) | tojson }},
-             "offers": {
-                "@type": "Offer",
-                "url": {{ (book.link_amazon or '') | tojson }},
-                "availability": "https://schema.org/InStock"
-            }
-          }
-        }{% if not loop.last %},{% endif %}
-        {% endfor %}
-      ]
-    }
+{{ book_jsonld | tojson }}
     </script>
 </section>
 {% endblock %}

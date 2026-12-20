@@ -1,9 +1,17 @@
 {
     "title": "Visualização de Dados com o R",
     "year": 2022,
+    "language": "PT-BR",
     "publisher": "Amazon KDP (independent publication)",
     "link_amazon": "https://www.amazon.com.br/dp/B0BK2V4HTB",
     "link_online": "/books/vdr/",
     "cover_image": "/static/img/cover-book-vdr.jpg",
-    "summary": "Visualização de dados é a arte de transformar medidas em padrões visuais. O objetivo é incrivelmente simples, apresentar evidências de um evento ou causalidade do mundo real. E, como qualquer arte, é fácil de descrever e difícil de executar. Na prática, construir figuras baseadas em dados exige expertise da área de conhecimento, uma noção de design e conhecimento das ferramentas corretas de programação. O retorno para o autor, porém, é imenso. Em um mundo digitalizado, gráficos baseados em dados são compartilhados com o mundo inteiro em questões de segundos, ao clique de um botão. Todo o material do livro, incluindo gráficos e código, é aberto ao público e reproduzível. Para facilitar a importação dos dados, construí um módulo do R chamado vdr, o qual pode ser instalado de forma prática e fácil. Este pacote contém todos os dados e funções usados no livro. Com ele será possível importar dados para a sua sessão do R e rodar todos os exemplos no seu próprio computador."
+    "blurb": "Como transformar dados em gráficos claros e reprodutíveis com o R, do design visual aos exemplos com código aberto.",
+    "summary": "Visualização de dados é a arte de transformar medidas em padrões visuais. O objetivo é incrivelmente simples, apresentar evidências de um evento ou causalidade do mundo real. E, como qualquer arte, é fácil de descrever e difícil de executar. Na prática, construir figuras baseadas em dados exige expertise da área de conhecimento, uma noção de design e conhecimento das ferramentas corretas de programação. O retorno para o autor, porém, é imenso. Em um mundo digitalizado, gráficos baseados em dados são compartilhados com o mundo inteiro em questões de segundos, ao clique de um botão. Todo o material do livro, incluindo gráficos e código, é aberto ao público e reproduzível. Para facilitar a importação dos dados, construí um módulo do R chamado vdr, o qual pode ser instalado de forma prática e fácil. Este pacote contém todos os dados e funções usados no livro. Com ele será possível importar dados para a sua sessão do R e rodar todos os exemplos no seu próprio computador.",
+    "audience": "Analistas, pesquisadores e estudantes que já usam R e querem produzir visualizações de dados mais eficazes.",
+    "highlights": [
+        "Princípios de design e comunicação visual de dados",
+        "Construção de gráficos reprodutíveis com o R",
+        "Uso do pacote vdr, com todos os dados e funções do livro"
+    ]
 }

@@ -3,6 +3,7 @@
 import datetime
 import json
 import os
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -331,6 +332,35 @@ def test_books_show_companion_links_and_language_badges(client):
     assert '>EN<' in page
 
 
+def test_books_page_featured_filter_and_related_links(client):
+    page = html(client.get('/books'))
+    assert 'Number of books' not in page
+    assert 'Featured book' in page
+    assert 'data-book-lang="all"' in page
+    assert 'data-book-item' in page
+    assert 'book-cta' in page
+    assert re.search(
+        r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S
+    )
+    blocks = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    payload = json.loads(blocks[0])
+    assert payload['@type'] == 'ItemList'
+    with site.app.test_request_context('/'):
+        assert len(payload['itemListElement']) == len(site.get_books())
+    for entry in payload['itemListElement']:
+        item = entry['item']
+        assert item['@type'] == 'Book'
+        assert item['inLanguage']
+        assert 'offers' not in item
+
+    detail = html(client.get('/book/2024-adfer'))
+    assert 'avaliações na Amazon' in detail
+    assert 'Code and data for this book' in detail
+    assert 'Also by Marcelo S. Perlin' in detail
+    assert 'href="/code/r/gettddata"' in detail
+    assert 'href="/data/gettddata"' in detail
+
+
 def test_ecosystem_table_and_code_install_snippets(client):
     data_page = html(client.get('/data'))
     assert 'callout-banner' in data_page
@@ -451,8 +481,10 @@ def test_navigation_structure_and_active_states(client):
     with site.app.test_request_context('/'):
         book_slug = site.get_books()[0]['slug']
     book_page = html(client.get(f'/book/{book_slug}'))
-    assert 'class="dropbtn active"' in book_page
-    assert 'href="/books" aria-current="page">Books</a>' in book_page
+    assert 'class="dropbtn active"' not in book_page
+    assert 'href="/books" class="active" aria-current="page">Books</a>' in book_page
+    research_menu = book_page.split('id="menu-research"', 1)[1].split('</ul>', 1)[0]
+    assert '/books' not in research_menu
 
     r_page = html(client.get('/code/r'))
     assert 'href="/code/r" aria-current="page">R Packages</a>' in r_page

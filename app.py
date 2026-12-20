@@ -821,6 +821,18 @@ def _discover_book_companions(book):
             book['solutions_url'] = url_for('serve_book', book_name=folder_name, path=fname)
 
 
+def _book_language(book):
+    """Explicit `language` from the JSON, falling back to the Amazon domain."""
+    declared = (book.get('language') or '').strip()
+    if declared:
+        return declared
+    return 'PT-BR' if 'com.br' in (book.get('link_amazon') or '') else 'EN'
+
+
+def _book_is_portuguese(book):
+    return _book_language(book).upper().startswith('PT')
+
+
 def get_books():
     books_data = load_data_from_folder('books')
 
@@ -835,14 +847,54 @@ def get_books():
         stem = book.get('filename_stem')
         book['slug'] = slugify(stem or book.get('title', ''))
         book['anchor'] = slugify(book.get('title', stem or ''))
-        book['language'] = 'PT-BR' if 'com.br' in (book.get('link_amazon') or '') else 'EN'
+        book['language'] = _book_language(book)
+        is_pt = _book_is_portuguese(book)
+        book['is_pt'] = is_pt
+        book['language_label'] = 'Português' if is_pt else 'English'
         _discover_book_companions(book)
         if stem and stem in books_stats:
-            book['amazon_rating'] = books_stats[stem].get('rating')
+            rating = books_stats[stem].get('rating')
+            book['amazon_rating'] = rating
             book['amazon_ratings_count'] = books_stats[stem].get('ratings_count')
+            if rating is not None:
+                display = f"{rating:.1f}"
+                book['amazon_rating_display'] = display.replace('.', ',') if is_pt else display
+        book['ratings_label'] = 'avaliações na Amazon' if is_pt else 'ratings on Amazon'
 
-    books_data.sort(key=lambda x: (int(x.get('amazon_ratings_count') or 0), int(x.get('year') or 0)), reverse=True)
+    # Newest first; higher-rated books break ties within the same year.
+    books_data.sort(
+        key=lambda x: (int(x.get('year') or 0), int(x.get('amazon_ratings_count') or 0)),
+        reverse=True,
+    )
     return books_data
+
+
+def _book_related_items(book):
+    """Resolve the book's declared related packages and datasets to view models."""
+    packages = []
+    for ref in book.get('related_packages') or []:
+        if not isinstance(ref, dict):
+            continue
+        pkg = get_package(ref.get('ecosystem'), ref.get('slug'))
+        if not pkg:
+            continue
+        packages.append({
+            'display_name': pkg['display_name'],
+            'description': pkg.get('description', ''),
+            'ecosystem_label': pkg['ecosystem_label'],
+            'url': url_for('package_detail', ecosystem=pkg['ecosystem'], slug=pkg['slug']),
+        })
+    datasets = []
+    for slug in book.get('related_datasets') or []:
+        dataset = get_dataset(slug)
+        if not dataset:
+            continue
+        datasets.append({
+            'name': dataset.get('name', ''),
+            'description': dataset.get('description', ''),
+            'url': url_for('dataset_detail', slug=dataset['slug']),
+        })
+    return packages, datasets
 
 
 def get_book(slug):
@@ -906,10 +958,62 @@ def _book_toc(book):
     return toc
 
 
+def _books_jsonld(books_data):
+    """Build schema.org ItemList JSON-LD for the /books page."""
+    items = []
+    for index, book in enumerate(books_data, start=1):
+        cover = book.get('cover_image') or ''
+        image_url = ''
+        if cover:
+            cover_path = cover if cover.startswith('/') else '/' + cover
+            image_url = request.url_root.rstrip('/') + cover_path
+        entry = {
+            '@type': 'Book',
+            'name': book.get('title', ''),
+            'author': {'@type': 'Person', 'name': 'Marcelo S. Perlin'},
+            'datePublished': str(book.get('year', '')),
+            'inLanguage': book.get('language', ''),
+            'url': url_for('book_detail', slug=book['slug'], _external=True),
+        }
+        if book.get('publisher'):
+            entry['publisher'] = book['publisher']
+        if image_url:
+            entry['image'] = image_url
+        if book.get('isbn'):
+            entry['isbn'] = book['isbn']
+        if book.get('amazon_rating') and book.get('amazon_ratings_count'):
+            entry['aggregateRating'] = {
+                '@type': 'AggregateRating',
+                'ratingValue': book['amazon_rating'],
+                'ratingCount': int(book['amazon_ratings_count']),
+                'bestRating': 5,
+                'worstRating': 1,
+            }
+        items.append({'@type': 'ListItem', 'position': index, 'item': entry})
+    return {'@context': 'https://schema.org', '@type': 'ItemList', 'itemListElement': items}
+
+
 @app.route('/books')
 def books():
     books_data = get_books()
+    featured = next((book for book in books_data if book.get('featured')), None)
+    list_books = [book for book in books_data if book is not featured]
+    language_counts = {}
+    for book in books_data:
+        language_counts[book['language']] = language_counts.get(book['language'], 0) + 1
+    languages = []
+    for code, count in language_counts.items():
+        is_pt = code.upper().startswith('PT')
+        languages.append({
+            'code': code,
+            'label': 'Português' if is_pt else 'English',
+            'summary_label': 'Portuguese' if is_pt else 'English',
+            'count': count,
+        })
+    languages.sort(key=lambda item: (0 if item['code'].upper().startswith('PT') else 1, item['label']))
     return render_template('books.html', title='Books', books=books_data, n_books=len(books_data),
+                           featured=featured, list_books=list_books, languages=languages,
+                           book_jsonld=_books_jsonld(books_data),
                            description="Books authored by Marcelo S. Perlin on financial data analysis, R, and Python.")
 
 
@@ -918,10 +1022,15 @@ def book_detail(slug):
     book = get_book(slug)
     if book is None:
         abort(404)
+    related_packages, related_datasets = _book_related_items(book)
+    other_books = [item for item in get_books() if item['slug'] != slug][:4]
     errata_subject = urllib.parse.quote(f"Errata: {book.get('title', '')}")
     return render_template('book.html', title=book.get('title', 'Book'), book=book,
                            toc=_book_toc(book),
                            bibtex=bibtex_for_book(book),
+                           related_packages=related_packages,
+                           related_datasets=related_datasets,
+                           other_books=other_books,
                            errata_mailto=f'mailto:marceloperlin@gmail.com?subject={errata_subject}',
                            canonical=url_for('book_detail', slug=slug, _external=True),
                            og_type='book',
@@ -1717,6 +1826,8 @@ def books_json():
             'year': book.get('year', ''),
             'publisher': book.get('publisher', ''),
             'language': book.get('language', ''),
+            'blurb': book.get('blurb', ''),
+            'featured': bool(book.get('featured')),
             'summary': book.get('summary', ''),
             'url': url_for('book_detail', slug=book['slug'], _external=True),
             'amazon': book.get('link_amazon', ''),

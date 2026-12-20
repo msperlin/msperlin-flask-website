@@ -1,9 +1,17 @@
 {
     "title": "Questões de R em Concursos Públicos: Soluções e comentários",
     "year": 2023,
+    "language": "PT-BR",
     "publisher": "Amazon KDP (independent publication)",
     "link_amazon": "https://www.amazon.com.br/dp/B0C6GZ6V8T",
     "link_online": "/books/qrcp/",
     "cover_image": "/static/img/cover-book-qrcp.jpg",
-    "summary": "Voltado para candidatos que precisam dominar a linguagem R para provas de concursos que exigem análise de dados. Apresenta uma curadoria de questões reais exigindo conhecimento de sintaxe e manipulação de dados, oferecendo soluções detalhadas e comentários explicativos sobre o raciocínio por trás de cada questão."
+    "blurb": "Questões reais de R de concursos públicos resolvidas e comentadas passo a passo.",
+    "summary": "Voltado para candidatos que precisam dominar a linguagem R para provas de concursos que exigem análise de dados. Apresenta uma curadoria de questões reais exigindo conhecimento de sintaxe e manipulação de dados, oferecendo soluções detalhadas e comentários explicativos sobre o raciocínio por trás de cada questão.",
+    "audience": "Candidatos de concursos públicos e estudantes que precisam dominar a sintaxe e a manipulação de dados no R.",
+    "highlights": [
+        "Curadoria de questões reais cobradas em concursos",
+        "Soluções comentadas com o raciocínio por trás de cada resposta",
+        "Prática de sintaxe e manipulação de dados no R"
+    ]
 }

@@ -1,9 +1,20 @@
 {
     "title": "Analyzing Financial and Economic Data with R (Third Edition)",
     "year": 2022,
+    "language": "EN",
     "publisher": "Amazon KDP (independent publication)",
     "link_amazon": "https://www.amazon.com/dp/B0BZ98RYFW",
     "link_online": "/books/afedr/",
     "cover_image": "/static/img/cover-book-afedr.jpg",
-    "summary": "A comprehensive, practical guide designed to teach students, researchers, and data analysts how to use R and RStudio for professional data analysis in finance and economics. Follows a structured approach from basic setup to data acquisition, manipulation, visualization with ggplot2, and econometric modeling."
+    "blurb": "A hands-on guide to using R and RStudio for financial and economic data analysis, from importing and cleaning data to econometric models.",
+    "summary": "A comprehensive, practical guide designed to teach students, researchers, and data analysts how to use R and RStudio for professional data analysis in finance and economics. Follows a structured approach from basic setup to data acquisition, manipulation, visualization with ggplot2, and econometric modeling.",
+    "audience": "Students, researchers, and analysts who want a practical R workflow for finance and economics; no prior programming required.",
+    "highlights": [
+        "Setting up R and RStudio and importing financial data",
+        "Cleaning, structuring, and visualizing data with ggplot2",
+        "Estimating econometric models and reporting results reproducibly"
+    ],
+    "related_packages": [
+        {"ecosystem": "r", "slug": "getquandldata"}
+    ]
 }
