@@ -47,7 +47,7 @@
         <a href="{{ pkg.pypi_link }}" target="_blank" rel="noopener noreferrer">PyPI<span
                 class="visually-hidden"> (opens in a new tab)</span></a>
         {% elif pkg.link and pkg.link != pkg.github_url %}
-        <a href="{{ pkg.link }}" target="_blank" rel="noopener noreferrer">CRAN / R-universe<span
+        <a href="{{ pkg.link }}" target="_blank" rel="noopener noreferrer">{% if 'r-universe.dev' in pkg.link or 'cran.r-project.org' in pkg.link %}CRAN / R-universe{% else %}Documentation{% endif %}<span
                 class="visually-hidden"> (opens in a new tab)</span></a>
         {% endif %}
         {% if pkg.is_mcp %}

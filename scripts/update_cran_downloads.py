@@ -58,7 +58,7 @@ def main():
             pkg_data = json.load(f)
         
         pkg_name = pkg_data.get("title", "")
-        if not pkg_name:
+        if not pkg_name or not pkg_data.get("date_of_submission"):
             continue
             
         downloads_last_month = fetch_cran_downloads_last_month(pkg_name)

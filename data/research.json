@@ -11,7 +11,7 @@
             "title": "Financial econometrics and volatility",
             "summary": "Time-series models for volatility, risk forecasting and the empirical behaviour of financial returns.",
             "keywords": ["garch", "volatility", "forecasting", "risk", "time series", "econometric", "returns"],
-            "packages": ["BatchGetSymbols", "GetTDData"]
+            "packages": ["BatchGetSymbols", "GetTDData", "markovswitch"]
         },
         {
             "title": "Science of science and publishing",

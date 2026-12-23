@@ -1075,14 +1075,22 @@ def get_packages(ecosystem=None):
                 f"https://github.com/{pkg['github_repo']}" if pkg.get('github_repo') else ''
             )
             is_mcp = 'mcp' in display_name.lower()
+            registry = cfg['registry']
             if eco == 'r':
-                install_cmd = f"install.packages('{display_name}')"
+                if pkg.get('date_of_submission') or pkg.get('number_of_downloads') is not None:
+                    install_cmd = pkg.get('install_cmd') or f"install.packages('{display_name}')"
+                else:
+                    registry = 'GitHub'
+                    repo_ref = pkg.get('github_repo') or display_name
+                    install_cmd = pkg.get('install_cmd') or f"pak::pak('{repo_ref}')"
             else:
-                install_cmd = f"pip install {display_name}" if pkg.get('pypi_link') else ''
+                install_cmd = pkg.get('install_cmd') or (
+                    f"pip install {display_name}" if pkg.get('pypi_link') else ''
+                )
             pkg.update({
                 'ecosystem': eco,
                 'ecosystem_label': cfg['label'],
-                'registry': cfg['registry'],
+                'registry': registry,
                 'language': cfg['language'],
                 'list_endpoint': cfg['list_endpoint'],
                 'display_name': display_name,
@@ -1186,7 +1194,7 @@ def code_r():
     total_stars = sum(int(p.get('github_stars') or 0) for p in code_data_r)
 
     # chart: top packages by downloads (last month)
-    top_pkgs = code_data_r[:12]
+    top_pkgs = [p for p in code_data_r if p.get('number_of_downloads') is not None][:12]
     chart_r_downloads = json.dumps({
         "type": "bar",
         "data": {
