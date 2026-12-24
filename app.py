@@ -57,8 +57,13 @@ from website.github_log import (
     _github_headers,
     _plural,
     _relative_time,
+    get_cache_status,
+    get_data_freshness,
     get_recent_actions,
     get_recent_commits,
+    is_automated_commit,
+    normalize_commits,
+    summarize_workflows,
 )
 from website.search import (
     TYPE_ORDER,
@@ -1663,10 +1668,84 @@ def serve_slide(slide_folder, path=None):
 # git fallback keeps `flask run` working offline.
 @app.route('/site-log')
 def site_log():
-    commits = get_recent_commits(limit=3)
-    actions = get_recent_actions(limit=15)
+    raw_commits = get_recent_commits(limit=20)
+    raw_actions = get_recent_actions(limit=30)
+    commits, site_commit_count, auto_commit_count = normalize_commits(raw_commits)
+    actions, workflows, passing_workflows, total_workflows = summarize_workflows(raw_actions)
+    data_sources = get_data_freshness()
+    cache_status = get_cache_status()
 
-    return render_template('site_log.html', title='Site Log', commits=commits, actions=actions, description="Website action logs and commit history.")
+    pub_count = len(get_publications())
+    book_count = len(load_data_from_folder('data/books'))
+    pkg_count = (
+        len(load_data_from_folder('data/code/r'))
+        + len(load_data_from_folder('data/code/python'))
+    )
+    dataset_count = len(load_data_from_folder('data/datasets'))
+    news_count = len(load_data_from_folder('data/news'))
+    total_content = pub_count + book_count + pkg_count + dataset_count + news_count
+
+    latest_sync_dates = [s['date'] for s in data_sources if s['date'] != 'Unknown']
+    latest_sync = max(latest_sync_dates) if latest_sync_dates else 'Unknown'
+
+    last_update_value = commits[0]['date'] if commits else latest_sync
+    last_update_help = (
+        f"Latest commit ({commits[0]['short_date']})"
+        if commits and commits[0].get('short_date')
+        else 'Latest data sync'
+    )
+
+    if total_workflows:
+        workflow_value = f'{passing_workflows}/{total_workflows}'
+        workflow_help = (
+            'All workflows passing'
+            if passing_workflows == total_workflows
+            else f'{total_workflows - passing_workflows} workflow(s) need attention'
+        )
+    else:
+        workflow_value = '—'
+        workflow_help = 'GitHub Actions unavailable'
+
+    summary_stats = [
+        {
+            'label': 'Last Site Update',
+            'value': last_update_value,
+            'help': last_update_help,
+        },
+        {
+            'label': 'Workflow Health',
+            'value': workflow_value,
+            'help': workflow_help,
+        },
+        {
+            'label': 'Content Indexed',
+            'value': str(total_content),
+            'help': f'{pub_count} pubs · {book_count} books · {pkg_count} pkgs · {dataset_count} datasets · {news_count} news',
+        },
+        {
+            'label': 'Data Pipelines',
+            'value': str(len(data_sources)),
+            'help': f'Latest sync: {latest_sync}',
+        },
+    ]
+
+    return render_template(
+        'site_log.html',
+        title='Site Log',
+        commits=commits,
+        site_commit_count=site_commit_count,
+        auto_commit_count=auto_commit_count,
+        actions=actions,
+        workflows=workflows,
+        passing_workflows=passing_workflows,
+        total_workflows=total_workflows,
+        data_sources=data_sources,
+        summary_stats=summary_stats,
+        cache_status=cache_status,
+        repo_url=f'https://github.com/{COMMITS_REPO}',
+        repo_name=COMMITS_REPO,
+        description='Website changelog, automated data pipeline freshness, GitHub Actions health, and technical colophon.',
+    )
 
 @app.route('/search')
 def search():

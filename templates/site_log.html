@@ -1,44 +1,195 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="reveal">
+<section class="site-log-page">
     <h1>Site Log</h1>
 
-    <h2>GitHub Actions (Recent Runs)</h2>
-    {% if actions %}
-        <ul class="action-list">
-        {% for action in actions %}
-            <li>
-                <strong>{{ action.name }}</strong>:
-                {% if action.conclusion == 'success' %}
-                    <span class="status-ok">Success</span>
-                {% elif action.conclusion == 'failure' %}
-                    <span class="status-fail">Failed</span>
-                {% else %}
-                    <span>{{ action.status }} ({{ action.conclusion }})</span>
-                {% endif %}
-                - <a href="{{ action.html_url }}" target="_blank" rel="noopener noreferrer"
-                    aria-label="View run of {{ action.name }} (opens in a new tab)">View Run</a> ({{ action.created_at }})
-            </li>
+    <p class="lead">
+        Live operational log for this website: automated data pipelines, GitHub Actions health,
+        recent source changes, and technical colophon. Source code is public on
+        <a href="{{ repo_url }}" target="_blank" rel="noopener noreferrer">{{ repo_name }}</a>.
+    </p>
+
+    <div class="stats-container reveal" data-stagger>
+        {% for stat in summary_stats %}
+        <div class="stat-card reveal">
+            <p class="stat-label">{{ stat.label }}</p>
+            <p class="stat-value">{{ stat.value }}</p>
+            <p class="stat-help">{{ stat.help }}</p>
+        </div>
         {% endfor %}
-        </ul>
-    {% else %}
-        <p>No actions found or unable to fetch.</p>
+    </div>
+
+    {% if cache_status and cache_status.is_stale %}
+    <p class="site-log-stale-note" role="status">
+        GitHub API could not be reached on the last refresh; showing cached data
+        {% if cache_status.fetched_relative %}(last updated {{ cache_status.fetched_relative }}){% endif %}.
+    </p>
     {% endif %}
 
-    <h2>Git Commits</h2>
-    {% if commits %}
-        <ul class="commit-list">
-        {% for commit in commits %}
-            <li>
-                <a href="{{ commit.url }}" target="_blank" rel="noopener noreferrer"
-                    aria-label="View commit {{ commit.hash }} on GitHub (opens in a new tab)"><strong>{{ commit.hash }}</strong></a>
-                <span class="commit-meta"><time datetime="{{ commit.iso_date }}">{{ commit.date }}</time></span>: {{ commit.message }}
+    <hr>
+
+    <h2>Workflow Health</h2>
+    {% if workflows %}
+    <div class="site-log-table-wrap reveal">
+        <table class="site-log-table">
+            <thead>
+                <tr>
+                    <th scope="col">Workflow</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Trigger</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Last Run</th>
+                    <th scope="col">Log</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for wf in workflows %}
+                <tr>
+                    <td class="site-log-name"><strong>{{ wf.name }}</strong></td>
+                    <td>
+                        <span class="status-pill status-pill--{{ wf.state_class }}">{{ wf.state_label }}</span>
+                    </td>
+                    <td>
+                        {% if wf.event_label %}<span class="log-tag">{{ wf.event_label }}</span>{% else %}<span class="commit-meta">—</span>{% endif %}
+                    </td>
+                    <td class="commit-meta">{{ wf.duration or '—' }}</td>
+                    <td class="commit-meta">
+                        <time datetime="{{ wf.iso_date }}" title="{{ wf.created_at }}">{{ wf.relative_time or wf.created_at }}</time>
+                    </td>
+                    <td>
+                        {% if wf.html_url %}
+                        <a href="{{ wf.html_url }}" target="_blank" rel="noopener noreferrer"
+                           aria-label="View latest run of {{ wf.name }} (opens in a new tab)">View</a>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if actions|length > workflows|length %}
+    <details class="site-log-details reveal">
+        <summary>Recent workflow runs ({{ actions|length }})</summary>
+        <ul class="action-list">
+            {% for action in actions %}
+            <li class="action-row">
+                <span class="status-pill status-pill--{{ action.state_class }}">{{ action.state_label }}</span>
+                <span class="action-name"><strong>{{ action.name }}</strong></span>
+                {% if action.event_label %}<span class="log-tag">{{ action.event_label }}</span>{% endif %}
+                {% if action.duration %}<span class="commit-meta">{{ action.duration }}</span>{% endif %}
+                <span class="commit-meta">
+                    <time datetime="{{ action.iso_date }}" title="{{ action.created_at }}">{{ action.relative_time or action.created_at }}</time>
+                </span>
+                {% if action.html_url %}
+                <a class="action-link" href="{{ action.html_url }}" target="_blank" rel="noopener noreferrer"
+                   aria-label="View run of {{ action.name }} (opens in a new tab)">View run</a>
+                {% endif %}
             </li>
-        {% endfor %}
+            {% endfor %}
         </ul>
-    {% else %}
-        <p>No commits found or unable to fetch.</p>
+    </details>
     {% endif %}
-</div>
+    {% else %}
+    <p class="commit-meta">No GitHub Actions runs available right now. Check the
+        <a href="{{ repo_url }}/actions" target="_blank" rel="noopener noreferrer">Actions tab on GitHub</a>.</p>
+    {% endif %}
+
+    <hr>
+
+    <h2>Data Freshness</h2>
+    <p class="section-intro">
+        External metrics are refreshed automatically via scheduled GitHub Actions and stored as versioned JSON in the repository.
+    </p>
+    <div class="site-log-table-wrap reveal">
+        <table class="site-log-table">
+            <thead>
+                <tr>
+                    <th scope="col">Data Source</th>
+                    <th scope="col">Last Synced</th>
+                    <th scope="col">Cadence</th>
+                    <th scope="col">Used On</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for src in data_sources %}
+                <tr>
+                    <td class="site-log-name"><strong>{{ src.name }}</strong></td>
+                    <td>
+                        <time datetime="{{ src.iso_date }}">{{ src.date }}</time>
+                        {% if src.relative_time %}<span class="commit-meta">({{ src.relative_time }})</span>{% endif %}
+                    </td>
+                    <td><span class="log-tag">{{ src.cadence }}</span></td>
+                    <td><a href="{{ src.endpoint }}">{{ src.endpoint }}</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <hr>
+
+    <h2>Recent Commits</h2>
+    {% if commits %}
+    {% if site_commit_count and auto_commit_count %}
+    <div class="search-type-filters" data-commit-filters role="group" aria-label="Filter commits by type">
+        <button type="button" class="type-filter-btn is-active" data-commit-filter="all" aria-pressed="true">
+            All ({{ commits|length }})
+        </button>
+        <button type="button" class="type-filter-btn" data-commit-filter="site" aria-pressed="false">
+            Site changes ({{ site_commit_count }})
+        </button>
+        <button type="button" class="type-filter-btn" data-commit-filter="auto" aria-pressed="false">
+            Automated syncs ({{ auto_commit_count }})
+        </button>
+    </div>
+    {% endif %}
+    <ul class="commit-list reveal" data-commit-list>
+        {% for commit in commits %}
+        <li class="commit-row" data-commit-kind="{{ 'auto' if commit.is_automated else 'site' }}">
+            <a class="commit-hash" href="{{ commit.url }}" target="_blank" rel="noopener noreferrer"
+               aria-label="View commit {{ commit.hash }} on GitHub (opens in a new tab)">{{ commit.hash }}</a>
+            <span class="commit-message">{{ commit.message }}</span>
+            {% if commit.is_automated %}
+            <span class="log-tag log-tag--auto">Auto</span>
+            {% endif %}
+            <span class="commit-meta commit-date">
+                <time datetime="{{ commit.iso_date }}" title="{{ commit.short_date }}">{{ commit.date }}</time>
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    <p class="commit-meta">
+        Full history on <a href="{{ repo_url }}/commits/main" target="_blank" rel="noopener noreferrer">GitHub</a>.
+    </p>
+    {% else %}
+    <p class="commit-meta">No commits found or unable to fetch right now.</p>
+    {% endif %}
+
+    <hr>
+
+    <h2>Colophon</h2>
+    <div class="colophon-grid reveal" data-stagger>
+        <div class="colophon-card reveal">
+            <h3>How This Site Is Built</h3>
+            <p>
+                Server-rendered <strong>Flask</strong> and Jinja2 templates backed by structured JSON files in
+                <code>data/</code>. All CSS, JavaScript, fonts, and Chart.js are self-hosted with zero third-party
+                CDNs and a strict per-request Content-Security-Policy. Deployed on Google Cloud Run and continuously
+                verified with pytest and Playwright end-to-end tests.
+            </p>
+        </div>
+        <div class="colophon-card reveal">
+            <h3>Feeds &amp; Machine-Readable Endpoints</h3>
+            <ul class="colophon-links">
+                <li><a href="{{ url_for('news_feed') }}">/feed.xml</a> — News RSS</li>
+                <li><a href="{{ url_for('publications_feed') }}">/publications/feed.xml</a> — Publications RSS</li>
+                <li><a href="{{ url_for('json_feed') }}">/feed.json</a> — JSON Feed</li>
+                <li><a href="{{ url_for('publications_json') }}">/publications.json</a> · <a href="{{ url_for('books_json') }}">/books.json</a> · <a href="{{ url_for('code_json') }}">/code.json</a> · <a href="{{ url_for('data_json') }}">/data.json</a></li>
+                <li><a href="{{ url_for('llms_txt') }}">/llms.txt</a> · <a href="{{ url_for('sitemap') }}">/sitemap.xml</a></li>
+            </ul>
+        </div>
+    </div>
+</section>
 {% endblock %}

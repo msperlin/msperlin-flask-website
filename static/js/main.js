@@ -548,6 +548,33 @@
         });
     }
 
+    /* ------------------------------------------------- Site log commit filter */
+    function initCommitFilter() {
+        var bar = document.querySelector('[data-commit-filters]');
+        var list = document.querySelector('[data-commit-list]');
+        if (!bar || !list) { return; }
+
+        var buttons = Array.prototype.slice.call(bar.querySelectorAll('[data-commit-filter]'));
+        var items = Array.prototype.slice.call(list.querySelectorAll('[data-commit-kind]'));
+
+        bar.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-commit-filter]');
+            if (!btn) { return; }
+            var selected = btn.getAttribute('data-commit-filter') || 'all';
+
+            buttons.forEach(function (b) {
+                var active = (b === btn);
+                b.classList.toggle('is-active', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+
+            items.forEach(function (item) {
+                var matches = (selected === 'all' || item.getAttribute('data-commit-kind') === selected);
+                item.hidden = !matches;
+            });
+        });
+    }
+
     /* --------------------------------------------------------------- Charts */
     var charts = {};
     var palette = ['#0d5c46', '#2b6cb0', '#b45309', '#6d28d9', '#0e7490', '#be123c'];
@@ -843,6 +870,7 @@
         initBookFilter();
         initPkgFilter();
         initSearchTypeFilter();
+        initCommitFilter();
         renderCharts();
     }
 

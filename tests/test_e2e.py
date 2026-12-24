@@ -56,20 +56,40 @@ def live_server():
     """Start the Flask app on a free localhost port in a background thread."""
     orig_commits = site.get_recent_commits
     orig_actions = site.get_recent_actions
-    site.get_recent_commits = lambda limit=3: [{
-        'hash': 'abc1234',
-        'message': 'Test commit entry',
-        'date': '2026-11-20',
-        'iso_date': '2026-11-20T12:00:00Z',
-        'url': 'https://github.com/msperlin/msperlin-flask-website/commit/abc1234',
-    }]
-    site.get_recent_actions = lambda limit=15: [{
-        'name': 'Tests',
-        'status': 'completed',
-        'conclusion': 'success',
-        'created_at': '2026-11-20T12:00:00Z',
-        'html_url': 'https://github.com/msperlin/msperlin-flask-website/actions',
-    }]
+    site.get_recent_commits = lambda limit=20: [
+        {
+            'hash': 'abc1234',
+            'message': 'Test commit entry',
+            'date': '2 hours ago',
+            'iso_date': '2026-11-20T12:00:00Z',
+            'url': 'https://github.com/msperlin/msperlin-flask-website/commit/abc1234',
+        },
+        {
+            'hash': 'def5678',
+            'message': 'Update CRAN downloads for R packages',
+            'date': '2 days ago',
+            'iso_date': '2026-11-18T12:00:00Z',
+            'url': 'https://github.com/msperlin/msperlin-flask-website/commit/def5678',
+        },
+    ]
+    site.get_recent_actions = lambda limit=30: [
+        {
+            'name': 'Tests',
+            'status': 'completed',
+            'conclusion': 'success',
+            'event': 'push',
+            'created_at': '2026-11-20T12:00:00Z',
+            'html_url': 'https://github.com/msperlin/msperlin-flask-website/actions',
+        },
+        {
+            'name': 'Tests',
+            'status': 'completed',
+            'conclusion': 'success',
+            'event': 'schedule',
+            'created_at': '2026-11-19T12:00:00Z',
+            'html_url': 'https://github.com/msperlin/msperlin-flask-website/actions',
+        },
+    ]
 
     logging.getLogger('werkzeug').setLevel(logging.ERROR)
     server = make_server('127.0.0.1', 0, site.app, threaded=True)
@@ -1199,8 +1219,19 @@ def test_cv_press_consulting_and_site_log(page, live_server):
 
     page.goto(live_server + '/site-log')
     expect(page.locator('h1')).to_have_text('Site Log')
+    expect(page.locator('.site-log-table tbody tr').first).to_be_visible()
+    page.locator('.site-log-details summary').click()
     expect(page.locator('.action-list li').first).to_be_visible()
-    expect(page.locator('.commit-list li').first).to_be_visible()
+    expect(page.locator('.commit-list li')).to_have_count(2)
+    # Test commit filter pills (All -> Site changes -> Automated syncs -> All)
+    page.locator('[data-commit-filter="site"]').click()
+    expect(page.locator('.commit-list li:visible')).to_have_count(1)
+    expect(page.locator('.commit-list li:visible').first).to_contain_text('Test commit entry')
+    page.locator('[data-commit-filter="auto"]').click()
+    expect(page.locator('.commit-list li:visible')).to_have_count(1)
+    expect(page.locator('.commit-list li:visible').first).to_contain_text('Update CRAN downloads')
+    page.locator('[data-commit-filter="all"]').click()
+    expect(page.locator('.commit-list li:visible')).to_have_count(2)
 
 
 # ---------------------------------------------------------------------------

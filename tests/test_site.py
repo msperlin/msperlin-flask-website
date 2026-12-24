@@ -841,3 +841,95 @@ def test_llms_full_txt_and_sitemap_software(client):
     assert '/mcp' in sitemap_body
     assert '/code/r/yfr' in sitemap_body
     assert '/code/python/cvm-mcp' in sitemap_body
+
+
+def test_site_log_helpers_and_rendering(client, monkeypatch):
+    from website import github_log
+
+    # Automated vs human commit detection
+    assert github_log.is_automated_commit('Update CRAN downloads for R packages') is True
+    assert github_log.is_automated_commit('Update Google Scholar stats') is True
+    assert github_log.is_automated_commit('Expand consulting page with FAQs') is False
+
+    # Workflow deduplication & state normalization
+    sample_actions = [
+        {
+            'name': 'Tests',
+            'status': 'completed',
+            'conclusion': 'success',
+            'event': 'push',
+            'created_at': '2026-12-20T10:00:00Z',
+            'html_url': 'https://example.com/run/2',
+        },
+        {
+            'name': 'Tests',
+            'status': 'completed',
+            'conclusion': 'failure',
+            'event': 'push',
+            'created_at': '2026-12-19T10:00:00Z',
+            'html_url': 'https://example.com/run/1',
+        },
+        {
+            'name': 'Update Google Scholar Stats',
+            'status': 'in_progress',
+            'conclusion': None,
+            'event': 'schedule',
+            'created_at': '2026-12-20T08:00:00Z',
+            'html_url': 'https://example.com/run/3',
+        },
+    ]
+    all_runs, latest_wfs, passing, total = github_log.summarize_workflows(sample_actions)
+    assert len(all_runs) == 3
+    assert total == 2
+    assert passing == 1
+    assert latest_wfs[0]['state_label'] == 'Passed'
+    assert latest_wfs[1]['state_label'] == 'Running'
+
+    # Data freshness reads local JSON files without network
+    freshness = github_log.get_data_freshness()
+    source_names = [s['name'] for s in freshness]
+    assert 'Google Scholar Metrics' in source_names
+    assert 'OpenAlex Citations' in source_names
+    assert 'CRAN Package Downloads' in source_names
+
+    # Stale-while-error cache keeps previous commits when fetch fails
+    monkeypatch.setitem(github_log._COMMITS_CACHE, 'commits', [{'hash': '1234567', 'message': 'Cached'}])
+    monkeypatch.setitem(github_log._COMMITS_CACHE, 'expires', 0.0)
+    monkeypatch.setitem(github_log._COMMITS_CACHE, 'fetched_at', 1700000000.0)
+    monkeypatch.setitem(github_log._COMMITS_CACHE, 'stale', False)
+    monkeypatch.setattr(github_log, '_commits_from_github', lambda limit: (_ for _ in ()).throw(OSError('offline')))
+    monkeypatch.setattr(github_log, '_commits_from_git', lambda limit: (_ for _ in ()).throw(OSError('no git')))
+    cached_result = github_log.get_recent_commits(limit=5)
+    assert cached_result == [{'hash': '1234567', 'message': 'Cached'}]
+    assert github_log._COMMITS_CACHE['stale'] is True
+    assert github_log.get_cache_status()['is_stale'] is True
+
+    # Render /site-log with mixed commits and workflows
+    sample_commits = [
+        {
+            'hash': 'abc1234',
+            'message': 'Improve site log page',
+            'date': '2 hours ago',
+            'iso_date': '2026-12-24T06:00:00Z',
+            'url': 'https://github.com/msperlin/msperlin-flask-website/commit/abc1234',
+        },
+        {
+            'hash': 'def5678',
+            'message': 'Update CRAN downloads for R packages',
+            'date': '2 days ago',
+            'iso_date': '2026-12-22T06:00:00Z',
+            'url': 'https://github.com/msperlin/msperlin-flask-website/commit/def5678',
+        },
+    ]
+    monkeypatch.setattr(site, 'get_recent_commits', lambda limit=20: sample_commits)
+    monkeypatch.setattr(site, 'get_recent_actions', lambda limit=30: sample_actions)
+    page = html(client.get('/site-log'))
+    assert 'Workflow Health' in page
+    assert 'Data Freshness' in page
+    assert 'Colophon' in page
+    assert '1/2' in page
+    assert 'data-commit-filters' in page
+    assert 'Improve site log page' in page
+    assert 'Update CRAN downloads for R packages' in page
+    assert '/publications.json' in page
+    assert '/llms.txt' in page
