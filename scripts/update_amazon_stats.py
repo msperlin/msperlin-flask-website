@@ -1,11 +1,13 @@
-import os
-import re
 import json
-import urllib.request
-import urllib.error
+import re
 import time
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+
+try:
+    from scripts._http import DEFAULT_TIMEOUT, atomic_write_json, fetch_text
+except ImportError:
+    from _http import DEFAULT_TIMEOUT, atomic_write_json, fetch_text
 
 # Set up paths
 PARENT_DIR = Path(__file__).resolve().parent.parent
@@ -20,6 +22,7 @@ HEADERS = {
     'Connection': 'keep-alive',
     'Upgrade-Insecure-Requests': '1'
 }
+
 
 def parse_rating(html):
     """
@@ -42,8 +45,9 @@ def parse_rating(html):
             if rating_match:
                 val = rating_match.group(1).replace(',', '.')
                 return float(val)
-                
+
     return None
+
 
 def parse_ratings_count(html):
     """
@@ -58,85 +62,99 @@ def parse_ratings_count(html):
         digits_only = re.sub(r'\D', '', text)
         if digits_only:
             return int(digits_only)
-            
+
     return None
 
-def main():
+
+def main(books_dir=None, output_file=None, delay=2):
+    books_dir = Path(books_dir) if books_dir is not None else BOOKS_DIR
+    output_file = Path(output_file) if output_file is not None else OUTPUT_FILE
+
     print(f"[{datetime.now()}] Starting Amazon Book Ratings fetcher...")
-    
+
     # Load existing stats if available to prevent losing data on failure
     existing_stats = {}
-    if OUTPUT_FILE.exists():
+    if output_file.exists():
         try:
-            with open(OUTPUT_FILE, 'r') as f:
+            with open(output_file, 'r', encoding='utf-8') as f:
                 existing_stats = json.load(f)
             print(f"Loaded existing stats with {len(existing_stats.get('books', {}))} books.")
         except Exception as e:
             print(f"Could not load existing stats: {e}")
-            
-    stats = existing_stats.get("books", {})
-    
+
+    stats = dict(existing_stats.get("books", {}))
+
     # Get all book JSON files
-    book_files = sorted(list(BOOKS_DIR.glob("*.json")))
-    print(f"Found {len(book_files)} books in data/books/.")
-    
+    book_files = sorted(list(books_dir.glob("*.json")))
+    print(f"Found {len(book_files)} books in {books_dir}.")
+
+    succeeded = 0
     for book_file in book_files:
         book_key = book_file.stem
         try:
-            with open(book_file, 'r') as f:
+            with open(book_file, 'r', encoding='utf-8') as f:
                 book_data = json.load(f)
         except Exception as e:
             print(f"Failed to read book file {book_file.name}: {e}")
             continue
-            
+
         link_amazon = book_data.get("link_amazon")
         if not link_amazon:
             print(f"[{book_file.name}] No link_amazon defined, skipping.")
             continue
-            
+
         print(f"[{book_file.name}] Fetching {link_amazon}...")
         try:
-            req = urllib.request.Request(link_amazon, headers=HEADERS)
             # Add a slight delay between requests to be nice to Amazon
-            time.sleep(2)
-            
-            with urllib.request.urlopen(req, timeout=15) as response:
-                html = response.read().decode('utf-8', errors='ignore')
-                
-                # Check for bot detection
-                if "api-services-support@amazon.com" in html or "Type the characters you see below" in html:
-                    print(f"[{book_file.name}] Warning: Amazon bot/CAPTCHA page detected. Using cached data if available.")
-                    continue
-                    
-                rating = parse_rating(html)
-                ratings_count = parse_ratings_count(html)
-                
-                if rating is not None and ratings_count is not None:
-                    stats[book_key] = {
-                        "rating": rating,
-                        "ratings_count": ratings_count,
-                        "title": book_data.get("title"),
-                        "link_amazon": link_amazon,
-                        "last_updated": datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                    }
-                    print(f"[{book_file.name}] Successfully fetched! Rating: {rating}, Reviews: {ratings_count}")
-                else:
-                    print(f"[{book_file.name}] Could not parse rating/reviews. Rating parsed: {rating}, Reviews parsed: {ratings_count}")
-                    
+            if delay:
+                time.sleep(delay)
+
+            html = fetch_text(
+                link_amazon,
+                headers=HEADERS,
+                timeout=DEFAULT_TIMEOUT,
+                retries=2,
+                errors='ignore',
+            )
+
+            # Check for bot detection
+            if "api-services-support@amazon.com" in html or "Type the characters you see below" in html:
+                print(f"[{book_file.name}] Warning: Amazon bot/CAPTCHA page detected. Using cached data if available.")
+                continue
+
+            rating = parse_rating(html)
+            ratings_count = parse_ratings_count(html)
+
+            if rating is not None and ratings_count is not None:
+                stats[book_key] = {
+                    "rating": rating,
+                    "ratings_count": ratings_count,
+                    "title": book_data.get("title"),
+                    "link_amazon": link_amazon,
+                    "last_updated": datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                }
+                succeeded += 1
+                print(f"[{book_file.name}] Successfully fetched! Rating: {rating}, Reviews: {ratings_count}")
+            else:
+                print(f"[{book_file.name}] Could not parse rating/reviews. Rating parsed: {rating}, Reviews parsed: {ratings_count}")
+
         except Exception as e:
             print(f"[{book_file.name}] Failed to fetch Amazon page: {e}")
-            
-    # Write stats back to file
+
+    if succeeded == 0:
+        print(f"[{datetime.now()}] No books succeeded; preserving existing stats and date_retrieval without writing.")
+        return
+
+    # Write stats back to file only when at least 1 book succeeded
     final_data = {
         "books": stats,
         "date_retrieval": datetime.now().strftime('%Y-%m-%d')
     }
-    
-    STATS_DIR.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT_FILE, 'w') as f:
-        json.dump(final_data, f, indent=2)
-        
-    print(f"[{datetime.now()}] Finished! Saved ratings stats to {OUTPUT_FILE}.")
+
+    atomic_write_json(output_file, final_data, indent=2)
+
+    print(f"[{datetime.now()}] Finished! Updated {succeeded} book(s) and saved ratings stats to {output_file}.")
+
 
 if __name__ == "__main__":
     main()

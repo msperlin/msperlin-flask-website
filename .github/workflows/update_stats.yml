@@ -6,17 +6,21 @@ on:
   # or trigger manually via workflow_dispatch.
   workflow_dispatch:      # Allow manual trigger
 
+concurrency:
+  group: data-sync
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   update-stats:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
-      
+
     - name: Install uv
       uses: astral-sh/setup-uv@v10.4.2
       with:
@@ -27,17 +31,21 @@ jobs:
 
     - name: Run scholarly script
       run: uv run --group stats python scripts/run_scholarly.py
-  
+
+    - name: Validate data integrity
+      run: uv run pytest tests/test_data_integrity.py
+
     - name: Check for changes
       id: git-check
       run: |
-        git add data/stats/gscholar.json data/code/r/*.json
-        git diff --staged --exit-code || echo "changes=true" >> $GITHUB_OUTPUT
+        git add data/stats/gscholar.json
+        git diff --staged --exit-code || echo "changes=true" >> "$GITHUB_OUTPUT"
 
     - name: Commit and push changes
       if: steps.git-check.outputs.changes == 'true'
       run: |
         git config --global user.name 'github-actions[bot]'
         git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-        git commit -m "Update stats and R package downloads"
+        git commit -m "Update Google Scholar stats"
+        git pull --rebase
         git push

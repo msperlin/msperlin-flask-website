@@ -5,6 +5,10 @@ on:
     - cron: '0 3 1 * *'   # 1st of every month at 3 AM UTC
   workflow_dispatch:       # Allow manual trigger
 
+concurrency:
+  group: data-sync
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -16,13 +20,19 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v7
 
-    - name: Set up Python
-      uses: actions/setup-python@v7
+    - name: Install uv
+      uses: astral-sh/setup-uv@v10.4.2
       with:
-        python-version: '3.13'
+        enable-cache: true
+
+    - name: Install dependencies
+      run: uv sync --frozen
 
     - name: Run publication sync
-      run: python scripts/update_publications.py
+      run: uv run python scripts/update_publications.py
+
+    - name: Validate data integrity
+      run: uv run pytest tests/test_data_integrity.py
 
     - name: Check for changes
       id: git-check
@@ -36,4 +46,5 @@ jobs:
         git config --global user.name 'github-actions[bot]'
         git config --global user.email 'github-actions[bot]@users.noreply.github.com'
         git commit -m "Sync publications from ORCID and Crossref"
+        git pull --rebase
         git push

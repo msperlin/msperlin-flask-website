@@ -1,9 +1,12 @@
-import urllib.request
-import urllib.error
+import datetime
+import glob
 import json
 import os
-import glob
-import datetime
+
+try:
+    from scripts._http import DEFAULT_TIMEOUT, atomic_write_json, fetch_json
+except ImportError:
+    from _http import DEFAULT_TIMEOUT, atomic_write_json, fetch_json
 
 MAX_HISTORY = 24
 
@@ -27,13 +30,11 @@ def fetch_pypi_downloads(package_name):
 
     Uses the pypistats.org API. Downloads are counted 'without_mirrors' to
     avoid double counting CDN mirrors. Returns None when the package has no
-    data available.
+    data available or the request fails.
     """
     url = f"https://pypistats.org/api/packages/{package_name}/overall"
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req) as response:
-            data = json.loads(response.read().decode())
+        data = fetch_json(url, timeout=DEFAULT_TIMEOUT)
     except Exception as e:
         print(f"Error fetching pypistats for {package_name}: {e}")
         return None
@@ -61,12 +62,13 @@ def fetch_pypi_downloads(package_name):
     return downloads_last_month, total_downloads
 
 
-def main():
-    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    target_dir = os.path.join(project_root, "data", "code", "python")
+def main(target_dir=None):
+    if target_dir is None:
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        target_dir = os.path.join(project_root, "data", "code", "python")
 
-    for filepath in glob.glob(os.path.join(target_dir, "*.json")):
-        with open(filepath, "r") as f:
+    for filepath in sorted(glob.glob(os.path.join(target_dir, "*.json"))):
+        with open(filepath, "r", encoding="utf-8") as f:
             pkg_data = json.load(f)
 
         pkg_name = pkg_data.get("name", "")
@@ -87,9 +89,7 @@ def main():
         pkg_data["updated_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         update_history(pkg_data, downloads_last_month, total_downloads)
 
-        with open(filepath, "w") as f:
-            json.dump(pkg_data, f, indent=4)
-            f.write("\n")
+        atomic_write_json(filepath, pkg_data, indent=4)
         print(f"Updated {pkg_name} with {downloads_last_month} downloads last month and {total_downloads} total downloads.")
 
 
