@@ -1,8 +1,9 @@
 name: Update Google Scholar Stats
 
 on:
-  schedule:
-    - cron: '0 0 * * 0' # Run every Sunday at midnight
+  # Scheduled runs disabled: Google Scholar blocks GitHub Actions runner IPs.
+  # Run locally with `uv run --group stats python scripts/run_scholarly.py`
+  # or trigger manually via workflow_dispatch.
   workflow_dispatch:      # Allow manual trigger
 
 permissions:

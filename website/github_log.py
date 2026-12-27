@@ -343,7 +343,7 @@ def get_data_freshness():
     pypi_ts = _latest_package_timestamp('data/code/python')
 
     raw_sources = [
-        ('Google Scholar Metrics', gscholar.get('date_retrieval', ''), 'Weekly', '/publications'),
+        ('Google Scholar Metrics', gscholar.get('date_retrieval', ''), 'Manual', '/publications'),
         ('OpenAlex Citations', openalex.get('date_retrieval', ''), 'Weekly', '/publications/charts'),
         ('Amazon Book Ratings', amazon.get('date_retrieval', ''), 'Weekly', '/books'),
         ('CRAN Package Downloads', cran_ts, 'Weekly', '/code/r'),
