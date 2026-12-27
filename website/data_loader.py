@@ -1,27 +1,73 @@
-"""Filesystem JSON loaders, path-traversal guard, and publication cache."""
+"""Filesystem JSON loaders, path-traversal guard, and thread-safe caches."""
 
+import copy
 import json
 import os
 import re
+import threading
 import unicodedata
+
+_CACHE_LOCK = threading.RLock()
+_DATA_CACHE = {}
+_FOLDER_CACHE = {}
+_PUBLICATION_CACHE = {'items': None, 'by_slug': None}
+_WORKING_PAPERS_CACHE = {'items': None}
+
+# Hook set by app.py so caches are bypassed in debug/testing modes.
+_bypass_cache = lambda: False
+
+
+def set_cache_bypass(predicate):
+    """Register a zero-arg callable that returns True when caches should be bypassed."""
+    global _bypass_cache
+    _bypass_cache = predicate or (lambda: False)
+
+
+def clear_caches():
+    """Clear all in-memory data caches (thread-safe)."""
+    with _CACHE_LOCK:
+        _DATA_CACHE.clear()
+        _FOLDER_CACHE.clear()
+        _PUBLICATION_CACHE['items'] = None
+        _PUBLICATION_CACHE['by_slug'] = None
+        _WORKING_PAPERS_CACHE['items'] = None
 
 
 def load_data(filename):
-    filepath = os.path.join('data', filename)
-    with open(filepath, 'r', encoding='utf-8') as f:
-        return json.load(f)
+    if _bypass_cache():
+        filepath = os.path.join('data', filename)
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+
+    with _CACHE_LOCK:
+        if filename not in _DATA_CACHE:
+            filepath = os.path.join('data', filename)
+            with open(filepath, 'r', encoding='utf-8') as f:
+                _DATA_CACHE[filename] = json.load(f)
+        return copy.deepcopy(_DATA_CACHE[filename])
 
 
 def load_optional_data(filename, default=None):
-    filepath = os.path.join('data', filename)
-    try:
-        with open(filepath, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {} if default is None else default
+    if _bypass_cache():
+        filepath = os.path.join('data', filename)
+        try:
+            with open(filepath, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {} if default is None else default
+
+    with _CACHE_LOCK:
+        if filename not in _DATA_CACHE:
+            filepath = os.path.join('data', filename)
+            try:
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    _DATA_CACHE[filename] = json.load(f)
+            except (OSError, ValueError):
+                return {} if default is None else default
+        return copy.deepcopy(_DATA_CACHE[filename])
 
 
-def load_data_from_folder(folder_path):
+def _read_folder_uncached(folder_path):
     data_list = []
     full_path = os.path.join('data', folder_path)
     if not os.path.exists(full_path):
@@ -43,6 +89,16 @@ def load_data_from_folder(folder_path):
                         item['filename_stem'] = sub_filename[:-5]
                         data_list.append(item)
     return data_list
+
+
+def load_data_from_folder(folder_path):
+    if _bypass_cache():
+        return _read_folder_uncached(folder_path)
+
+    with _CACHE_LOCK:
+        if folder_path not in _FOLDER_CACHE:
+            _FOLDER_CACHE[folder_path] = _read_folder_uncached(folder_path)
+        return copy.deepcopy(_FOLDER_CACHE[folder_path])
 
 
 def _safe_subdirectory(root, name):
@@ -73,21 +129,44 @@ def _doi_from_link(link):
     return match.group(0).rstrip('.').rstrip(')') if match else ''
 
 
-_PUBLICATION_CACHE = {'items': None, 'by_slug': None}
-
-
 def get_publications():
     """All publications, loaded once and enriched with their slug."""
-    if _PUBLICATION_CACHE['items'] is None:
-        items = load_data_from_folder('publications')
-        for item in items:
-            item['slug'] = publication_slug(item)
-            item['doi'] = item.get('doi') or _doi_from_link(item.get('link', ''))
-        _PUBLICATION_CACHE['items'] = items
-        _PUBLICATION_CACHE['by_slug'] = {item['slug']: item for item in items}
-    return _PUBLICATION_CACHE['items']
+    with _CACHE_LOCK:
+        if _PUBLICATION_CACHE['items'] is None or _bypass_cache():
+            items = load_data_from_folder('publications')
+            for item in items:
+                item['slug'] = publication_slug(item)
+                item['doi'] = item.get('doi') or _doi_from_link(item.get('link', ''))
+            if not _bypass_cache():
+                _PUBLICATION_CACHE['items'] = items
+                _PUBLICATION_CACHE['by_slug'] = {item['slug']: item for item in items}
+            else:
+                # Still keep by_slug in sync for get_publication() in tests/dev
+                _PUBLICATION_CACHE['items'] = items
+                _PUBLICATION_CACHE['by_slug'] = {item['slug']: item for item in items}
+        return _PUBLICATION_CACHE['items']
 
 
 def get_publication(slug):
-    get_publications()
-    return _PUBLICATION_CACHE['by_slug'].get(slug)
+    with _CACHE_LOCK:
+        get_publications()
+        return _PUBLICATION_CACHE['by_slug'].get(slug)
+
+
+def get_working_papers():
+    """All vetted working papers / preprints, sorted newest-first."""
+    with _CACHE_LOCK:
+        if _WORKING_PAPERS_CACHE['items'] is None or _bypass_cache():
+            items = load_data_from_folder('working_papers')
+            for item in items:
+                item['slug'] = publication_slug(item)
+                item['doi'] = item.get('doi') or _doi_from_link(item.get('link', ''))
+            items.sort(
+                key=lambda x: (int(x.get('year') or 0), (x.get('title') or '').lower()),
+                reverse=True,
+            )
+            if not _bypass_cache():
+                _WORKING_PAPERS_CACHE['items'] = items
+            else:
+                return items
+        return copy.deepcopy(_WORKING_PAPERS_CACHE['items'])

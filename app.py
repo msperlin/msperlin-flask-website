@@ -1,10 +1,12 @@
 import datetime
+import hashlib
 import html
 import io
 import json
 import os
 import re
 import secrets
+import threading
 import unicodedata
 import urllib.parse
 import zipfile
@@ -12,6 +14,7 @@ from flask import (Flask, render_template, send_from_directory, make_response, s
                    url_for, request, abort, g)
 from flask_compress import Compress
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import safe_join
 
 from website.charts import (
     CHART_COLORS,
@@ -40,12 +43,15 @@ from website.data_loader import (
     _PUBLICATION_CACHE,
     _doi_from_link,
     _safe_subdirectory,
+    clear_caches,
     get_publication,
     get_publications,
+    get_working_papers,
     load_data,
     load_data_from_folder,
     load_optional_data,
     publication_slug,
+    set_cache_bypass,
     slugify,
 )
 from website.github_log import (
@@ -75,6 +81,37 @@ from website.search import (
 )
 
 app = Flask(__name__)
+
+# Bypass in-memory data caches in dev (debug reload) and unit tests (monkeypatching).
+set_cache_bypass(lambda: bool(app.debug or app.testing))
+
+_STATIC_VERSION_LOCK = threading.Lock()
+_STATIC_VERSION_CACHE = {}
+_OPT_URL_LOCK = threading.Lock()
+_OPT_URL_CACHE = {}
+_SEARCH_LOCK = threading.Lock()
+_BOOK_TOC_LOCK = threading.Lock()
+_SITEMAP_LOCK = threading.Lock()
+_SITEMAP_CACHE = {}
+_LLMS_FULL_LOCK = threading.Lock()
+_LLMS_FULL_CACHE = {}
+
+
+def clear_all_caches():
+    """Clear all process-level caches (data, search, TOC, static, sitemap, llms-full)."""
+    clear_caches()
+    with _STATIC_VERSION_LOCK:
+        _STATIC_VERSION_CACHE.clear()
+    with _OPT_URL_LOCK:
+        _OPT_URL_CACHE.clear()
+    with _SEARCH_LOCK:
+        _SEARCH_CACHE['items'] = None
+    with _BOOK_TOC_LOCK:
+        _BOOK_TOC_CACHE.clear()
+    with _SITEMAP_LOCK:
+        _SITEMAP_CACHE.clear()
+    with _LLMS_FULL_LOCK:
+        _LLMS_FULL_CACHE.clear()
 
 # Cloud Run terminates TLS and forwards the original scheme in
 # X-Forwarded-Proto. Without this, canonical URLs, the sitemap, the feeds and
@@ -108,11 +145,19 @@ IMAGE_DIMS = load_image_manifest()
 
 def _static_version(filename):
     """Short, stable cache-busting token for a static file."""
+    if not app.debug:
+        with _STATIC_VERSION_LOCK:
+            if filename in _STATIC_VERSION_CACHE:
+                return _STATIC_VERSION_CACHE[filename]
     try:
         mtime = os.path.getmtime(os.path.join(app.static_folder, filename))
+        version = str(int(mtime))
     except OSError:
-        return None
-    return str(int(mtime))
+        version = None
+    if not app.debug:
+        with _STATIC_VERSION_LOCK:
+            _STATIC_VERSION_CACHE[filename] = version
+    return version
 
 
 @app.template_global('static_url')
@@ -154,7 +199,7 @@ def add_security_headers(response):
             # FontAwesome, clipboard/fuse) that cannot carry a per-request nonce.
             response.headers.setdefault('Content-Security-Policy', (
                 "default-src 'self' https: data: blob:; "
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https: data: blob:; "
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob:; "
                 "style-src 'self' 'unsafe-inline' https: data:; "
                 "img-src 'self' https: data: blob:; "
                 "font-src 'self' https: data:; "
@@ -178,8 +223,33 @@ def add_security_headers(response):
                 "form-action 'self'; "
                 "frame-ancestors 'none'"
             ))
-    elif response.mimetype in ('application/xml', 'application/rss+xml'):
+
+        if (
+            request.method == 'GET'
+            and response.status_code == 200
+            and 'Set-Cookie' not in response.headers
+            and not response.direct_passthrough
+        ):
+            body = response.get_data()
+            nonce = getattr(g, 'csp_nonce', '')
+            if nonce:
+                body = body.replace(nonce.encode('utf-8'), b'__CSP_NONCE__')
+            digest = hashlib.sha256(body).hexdigest()[:24]
+            response.set_etag(digest, weak=True)
+            response.make_conditional(request)
+    elif response.mimetype in (
+        'application/xml',
+        'application/rss+xml',
+        'application/opensearchdescription+xml',
+    ):
         response.headers.setdefault('Cache-Control', 'public, max-age=600')
+        response.headers.setdefault('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    elif response.mimetype in (
+        'application/json',
+        'application/feed+json',
+        'application/pdf',
+    ):
+        response.headers.setdefault('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
 
     return response
 
@@ -197,7 +267,16 @@ def opt_url(image_field):
     key = _image_key(image_field)
     if key:
         stem = os.path.splitext(key)[0]
-        if os.path.exists(os.path.join(OPT_IMG_DIR, stem + '.webp')):
+        if not app.debug:
+            with _OPT_URL_LOCK:
+                has_webp = _OPT_URL_CACHE.get(stem)
+            if has_webp is None:
+                has_webp = os.path.exists(os.path.join(OPT_IMG_DIR, stem + '.webp'))
+                with _OPT_URL_LOCK:
+                    _OPT_URL_CACHE[stem] = has_webp
+        else:
+            has_webp = os.path.exists(os.path.join(OPT_IMG_DIR, stem + '.webp'))
+        if has_webp:
             return static_url(f'img/opt/{stem}.webp')
     return image_field
 
@@ -222,108 +301,180 @@ app.jinja_env.globals['citation_strings'] = citation_strings
 
 def get_search_index():
     """One flat, text-searchable record per piece of content on the site."""
-    if _SEARCH_CACHE['items'] is not None:
-        return _SEARCH_CACHE['items']
+    with _SEARCH_LOCK:
+        if not app.debug and _SEARCH_CACHE['items'] is not None:
+            return _SEARCH_CACHE['items']
 
-    items = []
+        items = []
 
-    for pub in get_publications():
-        items.append({
-            'type': 'Publication',
-            'title': pub.get('title', ''),
-            'url': url_for('publication_detail', slug=pub['slug']),
-            'date': str(pub.get('year', '')),
-            'text': _index_text(pub.get('title'), pub.get('authors'), pub.get('journal'),
-                                pub.get('abstract'), pub.get('year')),
-        })
+        for pub in get_publications():
+            items.append({
+                'type': 'Publication',
+                'title': pub.get('title', ''),
+                'url': url_for('publication_detail', slug=pub['slug']),
+                'date': str(pub.get('year', '')),
+                'text': _index_text(pub.get('title'), pub.get('authors'), pub.get('journal'),
+                                    pub.get('abstract'), pub.get('year'),
+                                    ' '.join(pub.get('topics') or [])),
+            })
 
-    for book in get_books():
-        items.append({
-            'type': 'Book',
-            'title': book.get('title', ''),
-            'url': url_for('book_detail', slug=book['slug']),
-            'date': str(book.get('year', '')),
-            'text': _index_text(book.get('title'), book.get('summary'), book.get('year')),
-        })
+        for book in get_books():
+            items.append({
+                'type': 'Book',
+                'title': book.get('title', ''),
+                'url': url_for('book_detail', slug=book['slug']),
+                'date': str(book.get('year', '')),
+                'text': _index_text(book.get('title'), book.get('summary'), book.get('year')),
+            })
 
-    for entry in load_data_from_folder('news'):
-        items.append({
-            'type': 'News',
-            'title': entry.get('title', ''),
-            'url': entry.get('link') or url_for('news'),
-            'date': entry.get('date', ''),
-            'text': _index_text(entry.get('title'), entry.get('source'), entry.get('date')),
-        })
+        for entry in load_data_from_folder('news'):
+            items.append({
+                'type': 'News',
+                'title': entry.get('title', ''),
+                'url': entry.get('link') or url_for('news'),
+                'date': entry.get('date', ''),
+                'text': _index_text(entry.get('title'), entry.get('source'), entry.get('date')),
+            })
 
-    for entry in load_data_from_folder('slides'):
-        items.append({
-            'type': 'Slide',
-            'title': entry.get('title', ''),
-            'url': entry.get('link') or url_for('slides'),
-            'date': str(entry.get('date') or entry.get('year') or ''),
-            'text': _index_text(entry.get('title'), entry.get('subtitle'), entry.get('event'),
-                                entry.get('institute'), entry.get('authors'), entry.get('description')),
-        })
+        for entry in load_data_from_folder('slides'):
+            items.append({
+                'type': 'Slide',
+                'title': entry.get('title', ''),
+                'url': entry.get('link') or url_for('slides'),
+                'date': str(entry.get('date') or entry.get('year') or ''),
+                'text': _index_text(entry.get('title'), entry.get('subtitle'), entry.get('event'),
+                                    entry.get('institute'), entry.get('authors'), entry.get('description')),
+            })
 
-    for entry in load_data_from_folder('awards'):
-        items.append({
-            'type': 'Award',
-            'title': entry.get('title', ''),
-            'url': url_for('awards'),
-            'date': str(entry.get('year', '')),
-            'text': _index_text(entry.get('title'), entry.get('organization'),
-                                entry.get('description')),
-        })
+        for entry in load_data_from_folder('awards'):
+            items.append({
+                'type': 'Award',
+                'title': entry.get('title', ''),
+                'url': url_for('awards'),
+                'date': str(entry.get('year', '')),
+                'text': _index_text(entry.get('title'), entry.get('organization'),
+                                    entry.get('description')),
+            })
 
-    for entry in get_datasets():
-        items.append({
-            'type': 'Dataset',
-            'title': entry.get('name', ''),
-            'url': url_for('dataset_detail', slug=entry['slug']),
-            'date': '',
-            'text': _index_text(entry.get('name'), entry.get('title'), entry.get('description'),
-                                entry.get('coverage')),
-        })
+        for entry in get_datasets():
+            items.append({
+                'type': 'Dataset',
+                'title': entry.get('name', ''),
+                'url': url_for('dataset_detail', slug=entry['slug']),
+                'date': '',
+                'text': _index_text(entry.get('name'), entry.get('title'), entry.get('description'),
+                                    entry.get('coverage')),
+            })
 
-    for theme in get_research().get('themes', []):
-        items.append({
-            'type': 'Research',
-            'title': theme.get('title', ''),
-            'url': url_for('research') + '#' + slugify(theme.get('title', '')),
-            'date': '',
-            'text': _index_text(theme.get('title'), theme.get('summary'),
-                                ' '.join(theme.get('keywords') or [])),
-        })
+        for theme in get_research().get('themes', []):
+            items.append({
+                'type': 'Research',
+                'title': theme.get('title', ''),
+                'url': url_for('research') + '#' + slugify(theme.get('title', '')),
+                'date': '',
+                'text': _index_text(theme.get('title'), theme.get('summary'),
+                                    ' '.join(theme.get('keywords') or [])),
+            })
 
-    for pkg in get_packages():
-        label = 'R package' if pkg['ecosystem'] == 'r' else 'Python package'
-        items.append({
-            'type': label,
-            'title': pkg['display_name'],
-            'url': url_for('package_detail', ecosystem=pkg['ecosystem'], slug=pkg['slug']),
-            'date': '',
-            'text': _index_text(pkg['display_name'], pkg.get('description'),
-                                'mcp server' if pkg['is_mcp'] else ''),
-        })
+        for pkg in get_packages():
+            label = 'R package' if pkg['ecosystem'] == 'r' else 'Python package'
+            items.append({
+                'type': label,
+                'title': pkg['display_name'],
+                'url': url_for('package_detail', ecosystem=pkg['ecosystem'], slug=pkg['slug']),
+                'date': '',
+                'text': _index_text(pkg['display_name'], pkg.get('description'),
+                                    'mcp server' if pkg['is_mcp'] else ''),
+            })
 
-    mcp_data = get_mcp_data()
-    if mcp_data:
-        items.append({
-            'type': 'Python package',
-            'title': mcp_data.get('title', 'MCP Servers'),
-            'url': url_for('mcp_hub'),
-            'date': '',
-            'text': _index_text(
-                mcp_data.get('title'),
-                mcp_data.get('lead'),
-                mcp_data.get('what_is_mcp'),
-                ' '.join(s.get('slug', '') + ' ' + s.get('source', '')
-                         for s in mcp_data.get('servers') or []),
-            ),
-        })
+        mcp_data = get_mcp_data()
+        if mcp_data:
+            items.append({
+                'type': 'Python package',
+                'title': mcp_data.get('title', 'MCP Servers'),
+                'url': url_for('mcp_hub'),
+                'date': '',
+                'text': _index_text(
+                    mcp_data.get('title'),
+                    mcp_data.get('lead'),
+                    mcp_data.get('what_is_mcp'),
+                    ' '.join(s.get('slug', '') + ' ' + s.get('source', '')
+                             for s in mcp_data.get('servers') or []),
+                ),
+            })
 
-    _SEARCH_CACHE['items'] = items
-    return items
+        consulting_data = load_optional_data('consulting.json')
+        if consulting_data:
+            service_text = ' '.join(
+                _index_text(s.get('name'), s.get('description'), ' '.join(s.get('deliverables') or []))
+                for s in consulting_data.get('services') or []
+            )
+            faq_text = ' '.join(
+                _index_text(f.get('question'), f.get('answer'))
+                for f in consulting_data.get('faqs') or []
+            )
+            who_text = ' '.join(
+                _index_text(w.get('name'), w.get('description'))
+                for w in consulting_data.get('who_i_work_with') or []
+            )
+            items.append({
+                'type': 'Consulting',
+                'title': consulting_data.get('title', 'Financial Data Science Consulting'),
+                'url': url_for('consulting'),
+                'date': '',
+                'text': _index_text(
+                    consulting_data.get('title'),
+                    consulting_data.get('intro'),
+                    ' '.join(consulting_data.get('intro_list') or []),
+                    service_text,
+                    who_text,
+                    faq_text,
+                    'consultoria consulting freelance advisory',
+                ),
+            })
+
+        press_data = load_optional_data('press.json')
+        if press_data:
+            bios = press_data.get('bios') or {}
+            topics_text = ' '.join(
+                _index_text(t.get('title'), t.get('description'))
+                for t in press_data.get('topics') or []
+            )
+            items.append({
+                'type': 'Press',
+                'title': 'Press Kit',
+                'url': url_for('press'),
+                'date': '',
+                'text': _index_text(
+                    'Press Kit imprensa media commentary journalist bio',
+                    bios.get('short_en'),
+                    bios.get('long_en'),
+                    bios.get('short_pt'),
+                    bios.get('long_pt'),
+                    topics_text,
+                ),
+            })
+
+        about_data = load_optional_data('about.json')
+        if about_data:
+            items.append({
+                'type': 'CV',
+                'title': 'Curriculum Vitae (CV)',
+                'url': url_for('cv'),
+                'date': '',
+                'text': _index_text(
+                    'CV Curriculum Vitae resume lattes',
+                    about_data.get('name'),
+                    about_data.get('title'),
+                    about_data.get('institution'),
+                    about_data.get('location'),
+                    about_data.get('bio'),
+                ),
+            })
+
+        if not app.debug:
+            _SEARCH_CACHE['items'] = items
+        return items
 
 
 def search_matches(query, limit=200):
@@ -355,10 +506,29 @@ def index():
         int(p.get('total_downloads') or 0) for p in (code_r_data + code_py_data)
     )
 
+    same_as = [
+        about_data.get(k) for k in ('orcid_link', 'lattes_link', 'gscholar_link', 'github_link', 'linkedin_link')
+        if about_data.get(k)
+    ]
+    person_schema = {
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        'name': about_data.get('name', 'Marcelo S. Perlin'),
+        'url': url_for('index', _external=True),
+        'jobTitle': about_data.get('title', 'Associate Professor of Finance'),
+        'affiliation': {
+            '@type': 'Organization',
+            'name': about_data.get('institution', 'Federal University of Rio Grande do Sul (UFRGS)'),
+        },
+        'knowsAbout': gscholar_stats.get('interests') or [],
+        'sameAs': same_as,
+    }
+
     return render_template(
         'index.html',
         title='Home',
         about=about_data,
+        person_schema=person_schema,
         gscholar_stats=gscholar_stats,
         interests=gscholar_stats.get('interests') or [],
         total_publications=len(pubs),
@@ -624,11 +794,13 @@ def publications():
     # add gscholar and openalex stats
     gscholar_stats = load_data('stats/gscholar.json')
     openalex_stats = load_optional_data('stats/openalex.json')
+    working_papers = get_working_papers()
 
     return render_template(
         'publications.html', 
         title='Publications', 
         publications=publications_data, 
+        working_papers=working_papers,
         years=years,
         year_counts=year_counts,
         total_publications=total_publications, 
@@ -659,6 +831,33 @@ def publications_charts():
     )
 
 
+_PT_DIACRITICS_RE = re.compile(r'[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]')
+_PT_WORDS_RE = re.compile(
+    r'\b(?:da|de|do|das|dos|no|na|nos|nas|para|com|uma|os|as|mercado|brasileiro|brasil|estudo|impacto|efeitos)\b',
+    re.IGNORECASE,
+)
+_PDF_URL_RE = re.compile(r'(?:\.pdf(?:$|\?)|/pdf/|/download/)', re.IGNORECASE)
+
+
+def _publication_language(publication):
+    """Return explicit language or infer 'pt' vs 'en' from the publication title."""
+    declared = (publication.get('language') or '').strip().lower()
+    if declared:
+        return declared
+    title = publication.get('title') or ''
+    if _PT_DIACRITICS_RE.search(title) or _PT_WORDS_RE.search(title):
+        return 'pt'
+    return 'en'
+
+
+def _publication_pdf_url(publication):
+    """Return a PDF/download URL for Google Scholar citation_pdf_url, or None."""
+    oa_url = (publication.get('open_access_url') or '').strip()
+    if oa_url and _PDF_URL_RE.search(oa_url):
+        return oa_url
+    return None
+
+
 @app.route('/publications/<slug>')
 def publication_detail(slug):
     publication = get_publication(slug)
@@ -685,6 +884,7 @@ def publication_detail(slug):
         'https://scholar.google.com/scholar?q=' +
         urllib.parse.quote('"' + (publication.get('title') or '') + '"')
     )
+    og_image = _absolute_url(publication.get('image')) if publication.get('image') else None
 
     return render_template(
         'publication.html',
@@ -705,6 +905,9 @@ def publication_detail(slug):
         gscholar_stats=gscholar_stats,
         canonical=url_for('publication_detail', slug=slug, _external=True),
         og_type='article',
+        og_image=og_image,
+        pub_language=_publication_language(publication),
+        citation_pdf_url=_publication_pdf_url(publication),
         description=(publication.get('abstract') or '')[:300],
     )
 
@@ -924,12 +1127,17 @@ def _book_toc(book):
     if len(parts) < 2 or parts[0] != 'books':
         return []
     folder = parts[1]
-    if folder in _BOOK_TOC_CACHE:
-        return _BOOK_TOC_CACHE[folder]
+    if not app.debug:
+        with _BOOK_TOC_LOCK:
+            if folder in _BOOK_TOC_CACHE:
+                return _BOOK_TOC_CACHE[folder]
 
-    index_path = os.path.join(BOOKS_FOLDER, folder, 'index.html')
+    book_dir = _safe_subdirectory(BOOKS_FOLDER, folder)
+    if not book_dir:
+        return []
+    index_path = safe_join(book_dir, 'index.html')
     toc = []
-    if os.path.isfile(index_path):
+    if index_path and os.path.isfile(index_path):
         try:
             with open(index_path, encoding='utf-8') as handle:
                 document = handle.read()
@@ -959,42 +1167,55 @@ def _book_toc(book):
             if toc:
                 break
 
-    _BOOK_TOC_CACHE[folder] = toc
+    if not app.debug:
+        with _BOOK_TOC_LOCK:
+            _BOOK_TOC_CACHE[folder] = toc
     return toc
+
+
+def _book_schema(book, include_context=False):
+    """Build a schema.org Book JSON-LD dict, including aggregateRating when present."""
+    cover = book.get('cover_image') or ''
+    image_url = ''
+    if cover:
+        cover_path = cover if cover.startswith('/') else '/' + cover
+        image_url = request.url_root.rstrip('/') + cover_path
+    entry = {}
+    if include_context:
+        entry['@context'] = 'https://schema.org'
+    entry.update({
+        '@type': 'Book',
+        'name': book.get('title', ''),
+        'author': {'@type': 'Person', 'name': 'Marcelo S. Perlin'},
+        'datePublished': str(book.get('year', '')),
+        'inLanguage': book.get('language', ''),
+        'url': url_for('book_detail', slug=book['slug'], _external=True),
+    })
+    if book.get('publisher'):
+        entry['publisher'] = book['publisher']
+    if book.get('summary'):
+        entry['description'] = book['summary']
+    if image_url:
+        entry['image'] = image_url
+    if book.get('isbn'):
+        entry['isbn'] = book['isbn']
+    if book.get('amazon_rating') and book.get('amazon_ratings_count'):
+        entry['aggregateRating'] = {
+            '@type': 'AggregateRating',
+            'ratingValue': book['amazon_rating'],
+            'ratingCount': int(book['amazon_ratings_count']),
+            'bestRating': 5,
+            'worstRating': 1,
+        }
+    return entry
 
 
 def _books_jsonld(books_data):
     """Build schema.org ItemList JSON-LD for the /books page."""
-    items = []
-    for index, book in enumerate(books_data, start=1):
-        cover = book.get('cover_image') or ''
-        image_url = ''
-        if cover:
-            cover_path = cover if cover.startswith('/') else '/' + cover
-            image_url = request.url_root.rstrip('/') + cover_path
-        entry = {
-            '@type': 'Book',
-            'name': book.get('title', ''),
-            'author': {'@type': 'Person', 'name': 'Marcelo S. Perlin'},
-            'datePublished': str(book.get('year', '')),
-            'inLanguage': book.get('language', ''),
-            'url': url_for('book_detail', slug=book['slug'], _external=True),
-        }
-        if book.get('publisher'):
-            entry['publisher'] = book['publisher']
-        if image_url:
-            entry['image'] = image_url
-        if book.get('isbn'):
-            entry['isbn'] = book['isbn']
-        if book.get('amazon_rating') and book.get('amazon_ratings_count'):
-            entry['aggregateRating'] = {
-                '@type': 'AggregateRating',
-                'ratingValue': book['amazon_rating'],
-                'ratingCount': int(book['amazon_ratings_count']),
-                'bestRating': 5,
-                'worstRating': 1,
-            }
-        items.append({'@type': 'ListItem', 'position': index, 'item': entry})
+    items = [
+        {'@type': 'ListItem', 'position': index, 'item': _book_schema(book)}
+        for index, book in enumerate(books_data, start=1)
+    ]
     return {'@context': 'https://schema.org', '@type': 'ItemList', 'itemListElement': items}
 
 
@@ -1030,16 +1251,82 @@ def book_detail(slug):
     related_packages, related_datasets = _book_related_items(book)
     other_books = [item for item in get_books() if item['slug'] != slug][:4]
     errata_subject = urllib.parse.quote(f"Errata: {book.get('title', '')}")
+    og_image = _absolute_url(book.get('cover_image')) if book.get('cover_image') else None
     return render_template('book.html', title=book.get('title', 'Book'), book=book,
                            toc=_book_toc(book),
                            bibtex=bibtex_for_book(book),
+                           book_schema=_book_schema(book, include_context=True),
                            related_packages=related_packages,
                            related_datasets=related_datasets,
                            other_books=other_books,
                            errata_mailto=f'mailto:marceloperlin@gmail.com?subject={errata_subject}',
                            canonical=url_for('book_detail', slug=slug, _external=True),
                            og_type='book',
+                           og_image=og_image,
                            description=(book.get('summary') or '')[:300])
+
+
+@app.route('/book/<slug>.md')
+def book_markdown(slug):
+    book = get_book(slug)
+    if book is None:
+        abort(404)
+
+    canonical = url_for('book_detail', slug=slug, _external=True)
+    lines = [
+        f"# {book.get('title', '')}",
+        '',
+        '- **Author:** Marcelo S. Perlin',
+        f"- **Year:** {book.get('year', '')}",
+        f"- **Language:** {book.get('language_label', book.get('language', ''))}",
+    ]
+    if book.get('publisher'):
+        lines.append(f"- **Publisher:** {book['publisher']}")
+    if book.get('isbn'):
+        lines.append(f"- **ISBN:** {book['isbn']}")
+    if book.get('amazon_rating') and book.get('amazon_ratings_count'):
+        lines.append(f"- **Amazon Rating:** {book['amazon_rating']}/5 ({book['amazon_ratings_count']} ratings)")
+    lines.append(f"- **Page URL:** {canonical}")
+    if book.get('link_online'):
+        lines.append(f"- **Read Online:** {_absolute_url(book['link_online'])}")
+    if book.get('link_amazon'):
+        lines.append(f"- **Amazon:** {book['link_amazon']}")
+    if book.get('pdf_url'):
+        lines.append(f"- **PDF:** {_absolute_url(book['pdf_url'])}")
+    if book.get('epub_url'):
+        lines.append(f"- **EPUB:** {_absolute_url(book['epub_url'])}")
+
+    if book.get('blurb') or book.get('summary'):
+        lines += ['', '## Summary', '']
+        if book.get('blurb'):
+            lines.append(book['blurb'].strip())
+            if book.get('summary') and book['summary'].strip() != book['blurb'].strip():
+                lines += ['', book['summary'].strip()]
+        elif book.get('summary'):
+            lines.append(book['summary'].strip())
+
+    toc = _book_toc(book)
+    if toc:
+        lines += ['', '## Table of Contents', '']
+        for chapter in toc:
+            lines.append(f"- [{chapter['title']}]({_absolute_url(chapter['url'])})")
+
+    related_packages, related_datasets = _book_related_items(book)
+    if related_packages:
+        lines += ['', '## Related Software', '']
+        for pkg in related_packages:
+            lines.append(f"- [{pkg['display_name']}]({_absolute_url(pkg['url'])}) ({pkg['ecosystem_label']}): {pkg['description']}")
+
+    if related_datasets:
+        lines += ['', '## Related Datasets', '']
+        for ds in related_datasets:
+            lines.append(f"- [{ds['name']}]({_absolute_url(ds['url'])}): {ds['description']}")
+
+    lines += ['', '## Citation', '', '```bibtex', bibtex_for_book(book).strip(), '```']
+    response = make_response('\n'.join(lines) + '\n')
+    response.headers['Content-Type'] = 'text/markdown; charset=utf-8'
+    response.headers['Cache-Control'] = 'public, max-age=3600'
+    return response
 
 
 _PACKAGE_ECOSYSTEMS = {
@@ -1457,6 +1744,55 @@ def dataset_detail(slug):
                            description=(dataset.get('description') or '')[:300])
 
 
+@app.route('/data/<slug>.md')
+def dataset_markdown(slug):
+    dataset = get_dataset(slug)
+    if dataset is None:
+        abort(404)
+
+    canonical = url_for('dataset_detail', slug=slug, _external=True)
+    lines = [
+        f"# {dataset.get('name', '')}",
+        '',
+    ]
+    if dataset.get('title'):
+        lines += [f"**{dataset['title']}**", '']
+    if dataset.get('description'):
+        lines += [dataset['description'].strip(), '']
+
+    lines.append(f"- **Page URL:** {canonical}")
+    if dataset.get('doi'):
+        lines.append(f"- **DOI:** https://doi.org/{dataset['doi']}")
+    if dataset.get('link'):
+        lines.append(f"- **Dataset Repository:** {dataset['link']}")
+    if dataset.get('coverage'):
+        lines.append(f"- **Coverage:** {dataset['coverage']}")
+    if dataset.get('frequency'):
+        lines.append(f"- **Frequency:** {dataset['frequency']}")
+    if dataset.get('format'):
+        lines.append(f"- **Format:** {dataset['format']}")
+    if dataset.get('version'):
+        lines.append(f"- **Version:** {dataset['version']}")
+    if dataset.get('released'):
+        lines.append(f"- **Released:** {dataset['released']}")
+
+    if dataset.get('packages'):
+        lines += ['', '## Related Packages', '']
+        for pkg in dataset['packages']:
+            pkg_name = pkg.get('name', '')
+            pkg_url = pkg.get('url', '')
+            if pkg_url:
+                lines.append(f"- [{pkg_name}]({_absolute_url(pkg_url)})")
+            else:
+                lines.append(f"- {pkg_name}")
+
+    lines += ['', '## Citation', '', '```bibtex', bibtex_for_dataset(dataset).strip(), '```']
+    response = make_response('\n'.join(lines) + '\n')
+    response.headers['Content-Type'] = 'text/markdown; charset=utf-8'
+    response.headers['Cache-Control'] = 'public, max-age=3600'
+    return response
+
+
 @app.route('/research')
 def research():
     research_data = get_research()
@@ -1552,10 +1888,44 @@ def consulting():
                            description="Financial data science consulting by Marcelo S. Perlin: R/Python data pipelines, machine learning, financial modeling, LLM workflows, and custom data solutions.")
 
 
+def _match_research_theme_for_topic(topic, themes):
+    """Find the best-matching research theme for a press commentary topic."""
+    haystack = _fold(f"{topic.get('title', '')} {topic.get('description', '')}")
+    best_theme = None
+    best_score = 0
+    for theme in themes:
+        score = 0
+        for kw in theme.get('keywords') or []:
+            folded_kw = _fold(kw)
+            if folded_kw and folded_kw in haystack:
+                score += 2
+        for word in re.findall(r'[a-z]{4,}', _fold(theme.get('title', ''))):
+            if word in haystack:
+                score += 1
+        if score > best_score:
+            best_score = score
+            best_theme = theme
+    return best_theme
+
+
 @app.route('/press')
 def press():
     press_data = load_data('press.json')
     about = load_data('about.json')
+    themes = [
+        dict(theme, slug=slugify(theme.get('title', '')))
+        for theme in get_research().get('themes', [])
+    ]
+    topics_with_themes = []
+    for topic in press_data.get('topics', []):
+        enriched = dict(topic)
+        matched = _match_research_theme_for_topic(topic, themes)
+        if matched:
+            enriched['research_theme_title'] = matched.get('title', '')
+            enriched['research_theme_url'] = url_for('research') + '#' + matched['slug']
+        topics_with_themes.append(enriched)
+    press_data = dict(press_data, topics=topics_with_themes)
+
     news_data = sorted(load_data_from_folder('news'), key=lambda x: str(x.get('date', '')), reverse=True)
     for item in news_data[:6]:
         if item.get('pdf'):
@@ -1649,16 +2019,19 @@ def serve_slide(slide_folder, path=None):
                 return send_from_directory(slides_sub, sorted(sub_htmls)[0], max_age=3600)
         return "Presentation HTML not found", 404
             
-    # If path directly exists in slide_dir
-    full_path = os.path.join(slide_dir, path)
-    if os.path.exists(full_path):
-        return send_from_directory(slide_dir, path, max_age=3600)
-        
-    # If path exists in slide_dir/slides
-    sub_full_path = os.path.join(slide_dir, 'slides', path)
-    if os.path.exists(sub_full_path):
-        return send_from_directory(os.path.join(slide_dir, 'slides'), path, max_age=3600)
-        
+    # Validate `path` against traversal before checking filesystem existence.
+    full_path = _safe_subdirectory(slide_dir, path)
+    if full_path and os.path.isfile(full_path):
+        rel = os.path.relpath(full_path, slide_dir)
+        return send_from_directory(slide_dir, rel, max_age=3600)
+
+    slides_sub = _safe_subdirectory(slide_dir, 'slides')
+    if slides_sub and os.path.isdir(slides_sub):
+        sub_full_path = _safe_subdirectory(slides_sub, path)
+        if sub_full_path and os.path.isfile(sub_full_path):
+            rel = os.path.relpath(sub_full_path, slides_sub)
+            return send_from_directory(slides_sub, rel, max_age=3600)
+
     return "File not found", 404
 
 
@@ -1768,6 +2141,7 @@ def search():
 @app.route('/cv')
 def cv():
     publications_data = sorted(get_publications(), key=lambda x: int(x.get('year', 0)), reverse=True)
+    working_papers = get_working_papers()
     books_data = sorted(load_data_from_folder('books'),
                         key=lambda x: int(x.get('year', 0)), reverse=True)
     awards_data = sorted(load_data_from_folder('awards'),
@@ -1780,8 +2154,8 @@ def cv():
                        key=lambda x: str(x.get('date', '')), reverse=True)
 
     return render_template('cv.html', title='CV', about=load_data('about.json'),
-                           publications=publications_data, books=books_data,
-                           awards=awards_data, code=code_data[:10],
+                           publications=publications_data, working_papers=working_papers,
+                           books=books_data, awards=awards_data, code=code_data[:10],
                            slides=slides_data, news=news_data,
                            gscholar_stats=load_data('stats/gscholar.json'),
                            openalex_stats=load_optional_data('stats/openalex.json'),
@@ -1955,7 +2329,16 @@ def books_json():
 
 @app.route('/sitemap.xml')
 def sitemap():
-    """Generate sitemap.xml with per-section last-modified dates."""
+    """Generate sitemap.xml with per-section last-modified dates (cached in production)."""
+    cache_key = request.url_root
+    if not (app.debug or app.testing):
+        with _SITEMAP_LOCK:
+            cached = _SITEMAP_CACHE.get(cache_key)
+        if cached is not None:
+            response = make_response(cached)
+            response.headers["Content-Type"] = "application/xml"
+            return response
+
     def mtime(path):
         try:
             return datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat()
@@ -2072,6 +2455,9 @@ def sitemap():
                 })
 
     sitemap_xml = render_template('sitemap.xml', entries=entries)
+    if not (app.debug or app.testing):
+        with _SITEMAP_LOCK:
+            _SITEMAP_CACHE[cache_key] = sitemap_xml
     response = make_response(sitemap_xml)
     response.headers["Content-Type"] = "application/xml"
     return response
@@ -2080,7 +2466,11 @@ def sitemap():
 @app.route('/news/pdfs/<path:filename>')
 def serve_news_pdf(filename):
     pdf_folder = os.path.join(os.getcwd(), 'data', 'news', 'pdfs')
-    return send_from_directory(pdf_folder, filename, max_age=3600)
+    safe_path = _safe_subdirectory(pdf_folder, filename)
+    if not safe_path or not os.path.isfile(safe_path):
+        abort(404)
+    rel = os.path.relpath(safe_path, os.path.realpath(pdf_folder))
+    return send_from_directory(pdf_folder, rel, max_age=3600)
 
 @app.route('/robots.txt')
 def robots():
@@ -2142,6 +2532,8 @@ def opensearch():
 @app.route('/llms.txt')
 def llms_txt():
     """A curated, machine-readable map of the site for AI assistants."""
+    consulting_data = load_optional_data('consulting.json')
+    press_data = load_optional_data('press.json')
     lines = [
         '# Marcelo S. Perlin',
         '',
@@ -2157,10 +2549,13 @@ def llms_txt():
         f'- MCP Servers & AI Tools: {url_for("mcp_hub", _external=True)}',
         f'- Data: {url_for("data", _external=True)}',
         f'- Research: {url_for("research", _external=True)}',
+        f'- Consulting: {url_for("consulting", _external=True)}',
+        f'- Press Kit: {url_for("press", _external=True)}',
         f'- Full AI compendium: {url_for("llms_full_txt", _external=True)}',
         '',
         '## Markdown mirrors & JSON APIs',
-        'Append `.md` to any publication or software page URL for clean Markdown (e.g. `/publications/<slug>.md`, `/code/r/<slug>.md`, `/code/python/<slug>.md`).',
+        'Append `.md` to any publication, book, dataset, or software page URL for clean Markdown '
+        '(e.g. `/publications/<slug>.md`, `/book/<slug>.md`, `/data/<slug>.md`, `/code/r/<slug>.md`, `/code/python/<slug>.md`).',
         f'- Publications JSON: {url_for("publications_json", _external=True)}',
         f'- Software JSON: {url_for("code_json", _external=True)}',
         f'- Datasets JSON: {url_for("data_json", _external=True)}',
@@ -2173,7 +2568,10 @@ def llms_txt():
                      f"{url_for('publication_detail', slug=pub['slug'], _external=True)}")
     lines += ['', '## Books']
     for book in get_books():
-        lines.append(f"- {book.get('title', '')}: {url_for('book_detail', slug=book['slug'], _external=True)}")
+        lines.append(
+            f"- {book.get('title', '')}: {url_for('book_detail', slug=book['slug'], _external=True)} "
+            f"(Markdown: {url_for('book_markdown', slug=book['slug'], _external=True)})"
+        )
     lines += ['', '## Software']
     for pkg in get_packages():
         detail_url = url_for('package_detail', ecosystem=pkg['ecosystem'], slug=pkg['slug'], _external=True)
@@ -2182,7 +2580,7 @@ def llms_txt():
     for dataset in get_datasets():
         lines.append(f"- {dataset.get('name', '')}: "
                      f"{url_for('dataset_detail', slug=dataset['slug'], _external=True)} "
-                     f"(DOI: {dataset.get('doi', '')})")
+                     f"(DOI: {dataset.get('doi', '')}, Markdown: {url_for('dataset_markdown', slug=dataset['slug'], _external=True)})")
     lines += ['', '## MCP servers', f"- Overview & setup hub: {url_for('mcp_hub', _external=True)}"]
     for pkg in get_packages('python'):
         if pkg['is_mcp']:
@@ -2191,6 +2589,33 @@ def llms_txt():
                 f"{url_for('package_detail', ecosystem='python', slug=pkg['slug'], _external=True)} "
                 f"({pkg.get('github_url') or pkg.get('link') or ''})"
             )
+
+    if consulting_data:
+        lines += [
+            '',
+            '## Consulting',
+            f"- Page: {url_for('consulting', _external=True)}",
+        ]
+        if consulting_data.get('availability'):
+            lines.append(f"- Availability: {consulting_data['availability']}")
+        for srv in consulting_data.get('services') or []:
+            lines.append(f"- {srv.get('name', '')}: {srv.get('description', '')}")
+
+    if press_data:
+        contact = press_data.get('contact') or {}
+        lines += [
+            '',
+            '## Press & Media Commentary',
+            f"- Press Kit: {url_for('press', _external=True)}",
+            f"- Press Kit (.zip): {url_for('press_kit', _external=True)}",
+        ]
+        if contact.get('email'):
+            lines.append(f"- Journalist contact: {contact['email']}")
+        if press_data.get('languages'):
+            lines.append('- Languages: ' + ', '.join(press_data['languages']))
+        for topic in press_data.get('topics') or []:
+            lines.append(f"- {topic.get('title', '')}: {topic.get('description', '')}")
+
     lines += ['',
               '## Citation guidance',
               'When citing Marcelo S. Perlin, use the specific paper, book, dataset, or software package identified above. '
@@ -2205,11 +2630,24 @@ def llms_txt():
 @app.route('/llms-full.txt')
 def llms_full_txt():
     """Expanded single-file Markdown knowledge base of the entire site for LLMs."""
+    cache_key = request.url_root
+    if not (app.debug or app.testing):
+        with _LLMS_FULL_LOCK:
+            cached = _LLMS_FULL_CACHE.get(cache_key)
+        if cached is not None:
+            response = make_response(cached)
+            response.headers['Content-Type'] = 'text/plain; charset=utf-8'
+            response.headers['Cache-Control'] = 'public, max-age=3600'
+            return response
+
     about = load_data('about.json')
     gscholar = load_data('stats/gscholar.json')
     openalex = load_optional_data('stats/openalex.json')
     research_data = get_research()
     mcp_data = get_mcp_data()
+    consulting_data = load_optional_data('consulting.json')
+    press_data = load_optional_data('press.json')
+    working_papers = get_working_papers()
 
     lines = [
         f"# {about.get('name', 'Marcelo S. Perlin')} — Full Site Reference",
@@ -2280,6 +2718,7 @@ def llms_full_txt():
         if book.get('summary'):
             lines.append(book['summary'].strip())
         lines.append(f"- Detail page: {url_for('book_detail', slug=book['slug'], _external=True)}")
+        lines.append(f"- Markdown: {url_for('book_markdown', slug=book['slug'], _external=True)}")
         if book.get('link_online'):
             lines.append(f"- Read online: {_absolute_url(book['link_online'])}")
         if book.get('link_amazon'):
@@ -2291,11 +2730,24 @@ def llms_full_txt():
         lines.append(f"### {ds.get('name', '')}: {ds.get('title', '')}")
         lines.append(ds.get('description', ''))
         lines.append(f"- Detail page: {url_for('dataset_detail', slug=ds['slug'], _external=True)}")
+        lines.append(f"- Markdown: {url_for('dataset_markdown', slug=ds['slug'], _external=True)}")
         if ds.get('doi'):
             lines.append(f"- DOI: https://doi.org/{ds['doi']}")
         if ds.get('coverage'):
             lines.append(f"- Coverage: {ds['coverage']}")
         lines.append('')
+
+    if working_papers:
+        lines += ['## Working Papers & Preprints', '']
+        for wp in working_papers:
+            lines.append(f"### {wp.get('year', '')} — {wp.get('title', '')}")
+            if wp.get('authors'):
+                lines.append(f"- Authors: {wp['authors']}")
+            if wp.get('doi'):
+                lines.append(f"- DOI: https://doi.org/{wp['doi']}")
+            if wp.get('link'):
+                lines.append(f"- Link: {wp['link']}")
+            lines.append('')
 
     lines += ['## Peer-Reviewed Publications', '']
     for pub in sorted(get_publications(), key=lambda x: int(x.get('year', 0)), reverse=True):
@@ -2313,7 +2765,42 @@ def llms_full_txt():
             lines.append(pub['abstract'].strip())
         lines.append('')
 
-    response = make_response('\n'.join(lines) + '\n')
+    if consulting_data:
+        lines += ['## Consulting', '']
+        lines.append(f"URL: {url_for('consulting', _external=True)}")
+        if consulting_data.get('availability'):
+            lines.append(f"Availability: {consulting_data['availability']}")
+        if consulting_data.get('intro'):
+            lines += ['', consulting_data['intro']]
+        for srv in consulting_data.get('services') or []:
+            lines += ['', f"### {srv.get('name', '')}", srv.get('description', '')]
+            for deliv in srv.get('deliverables') or []:
+                lines.append(f"- {deliv}")
+        lines.append('')
+
+    if press_data:
+        contact = press_data.get('contact') or {}
+        bios = press_data.get('bios') or {}
+        lines += ['## Press & Media Commentary', '']
+        lines.append(f"- Press Kit: {url_for('press', _external=True)}")
+        lines.append(f"- Press Kit (.zip): {url_for('press_kit', _external=True)}")
+        if contact.get('email'):
+            lines.append(f"- Contact: {contact['email']}")
+        if press_data.get('languages'):
+            lines.append('- Languages: ' + ', '.join(press_data['languages']))
+        if bios.get('short_en'):
+            lines += ['', bios['short_en']]
+        if press_data.get('topics'):
+            lines += ['', '### Commentary Topics', '']
+            for topic in press_data['topics']:
+                lines.append(f"- **{topic.get('title', '')}:** {topic.get('description', '')}")
+        lines.append('')
+
+    body = '\n'.join(lines) + '\n'
+    if not (app.debug or app.testing):
+        with _LLMS_FULL_LOCK:
+            _LLMS_FULL_CACHE[cache_key] = body
+    response = make_response(body)
     response.headers['Content-Type'] = 'text/plain; charset=utf-8'
     response.headers['Cache-Control'] = 'public, max-age=3600'
     return response

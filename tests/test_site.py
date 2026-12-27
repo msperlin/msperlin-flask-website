@@ -938,3 +938,185 @@ def test_site_log_helpers_and_rendering(client, monkeypatch):
     assert '/llms.txt' in page
     assert 'Latest sync: Unknown' not in page
     assert '0 books · 0 pkgs' not in page
+
+
+# ---------------------------------------------------------------------------
+# Accent-insensitive search, high-intent pages, metadata, caching, security,
+# GEO (.md mirrors & llms*.txt), CTAs, and working papers
+# ---------------------------------------------------------------------------
+
+def test_accent_insensitive_search_and_high_intent_pages(client):
+    site._SEARCH_CACHE['items'] = None
+
+    # Searching without accents finds accented Portuguese titles/text
+    resp_plain = client.get('/search', query_string={'q': 'analise'})
+    resp_accent = client.get('/search', query_string={'q': 'análise'})
+    assert resp_plain.status_code == 200
+    assert resp_accent.status_code == 200
+    plain_html = html(resp_plain)
+    assert 'No results' not in plain_html
+    assert '<mark>Análise</mark>' in plain_html or '<mark>análise</mark>' in plain_html
+
+    # /consulting, /press, and /cv are indexed
+    for query, expected_url in (
+        ('consultoria', '/consulting'),
+        ('consulting', '/consulting'),
+        ('imprensa', '/press'),
+        ('curriculum vitae', '/cv'),
+    ):
+        page = html(client.get('/search', query_string={'q': query}))
+        assert expected_url in page, f'Query {query!r} did not return {expected_url}'
+
+    # Publication OpenAlex topics are indexed in search
+    pub_with_topics = next(p for p in site.get_publications() if p.get('topics'))
+    topic = pub_with_topics['topics'][0]
+    topic_page = html(client.get('/search', query_string={'q': topic}))
+    assert f"/publications/{pub_with_topics['slug']}" in topic_page
+
+
+def test_book_and_dataset_markdown_mirrors(client):
+    with site.app.test_request_context('/'):
+        book = site.get_books()[0]
+        dataset = site.get_datasets()[0]
+
+    book_md = client.get(f"/book/{book['slug']}.md")
+    assert book_md.status_code == 200
+    assert book_md.headers['Content-Type'].startswith('text/markdown')
+    book_text = book_md.data.decode('utf-8')
+    assert f"# {book['title']}" in book_text
+    assert '## Table of Contents' in book_text
+    assert '```bibtex' in book_text
+    assert client.get('/book/does-not-exist.md').status_code == 404
+
+    ds_md = client.get(f"/data/{dataset['slug']}.md")
+    assert ds_md.status_code == 200
+    assert ds_md.headers['Content-Type'].startswith('text/markdown')
+    ds_text = ds_md.data.decode('utf-8')
+    assert f"# {dataset['name']}" in ds_text
+    assert '```bibtex' in ds_text
+    assert client.get('/data/does-not-exist.md').status_code == 404
+
+
+def test_working_papers_and_cv_jump_nav(client):
+    wps = site.get_working_papers()
+    assert len(wps) >= 2
+    dois = {wp.get('doi') for wp in wps}
+    assert '10.2139/ssrn.7683645' in dois
+    assert '10.2139/ssrn.7009844' in dois
+
+    # Already-published duplicate must be removed from publications-review
+    review_dir = os.path.join(os.path.dirname(site.__file__), 'data', 'publications-review')
+    assert not any('ssrn6108946' in name for name in os.listdir(review_dir))
+
+    # Peer-reviewed publication slugs do not include working papers
+    pub_dois = {p.get('doi') for p in site.get_publications()}
+    assert '10.2139/ssrn.7683645' not in pub_dois
+
+    # CV renders Working Papers section and compact jump nav
+    cv_page = html(client.get('/cv'))
+    assert 'cv-jump-nav' in cv_page
+    assert 'href="#publications"' in cv_page
+    assert 'href="#working-papers"' in cv_page
+    assert 'Working Papers &amp; Preprints' in cv_page
+    assert 'Generative AI Writing and the Distribution of Scientific Rewards' in cv_page
+
+    # /llms-full.txt includes Working Papers & Preprints
+    full_text = client.get('/llms-full.txt').data.decode('utf-8')
+    assert '## Working Papers & Preprints' in full_text
+    assert '10.2139/ssrn.7683645' in full_text
+
+
+@pytest.mark.parametrize('path', [
+    '/news/pdfs/../about.json',
+    '/news/pdfs/../../app.py',
+    '/news/pdfs/does-not-exist.pdf',
+    '/slides/20260826_cafe-com-pesquisa/../../about.json',
+])
+def test_news_pdf_and_slide_path_traversal_blocked(client, path):
+    assert client.get(path).status_code == 404
+
+
+def test_csp_on_json_xml_pdf_and_slide_without_data_script(client):
+    for path in ('/publications.json', '/sitemap.xml', '/feed.xml', '/feed.json', '/opensearch.xml'):
+        resp = client.get(path)
+        assert resp.status_code == 200, path
+        csp = resp.headers.get('Content-Security-Policy', '')
+        assert "default-src 'none'" in csp, path
+        assert "frame-ancestors 'none'" in csp, path
+
+    pdf_dir = os.path.join(os.path.dirname(site.__file__), 'data', 'news', 'pdfs')
+    pdf_name = next(f for f in sorted(os.listdir(pdf_dir)) if f.endswith('.pdf'))
+    pdf_resp = client.get(f'/news/pdfs/{pdf_name}')
+    assert pdf_resp.status_code == 200
+    assert "default-src 'none'" in pdf_resp.headers.get('Content-Security-Policy', '')
+
+    slide_csp = client.get('/slides/20260826_cafe-com-pesquisa/').headers['Content-Security-Policy']
+    script_src = [d for d in slide_csp.split(';') if 'script-src' in d][0]
+    assert 'data:' not in script_src
+
+
+def test_html_weak_etag_and_304(client):
+    first = client.get('/consulting')
+    assert first.status_code == 200
+    etag = first.headers.get('ETag')
+    assert etag and etag.startswith('W/"')
+
+    second = client.get('/consulting', headers={'If-None-Match': etag})
+    assert second.status_code == 304
+
+
+def test_llms_txt_consulting_press_and_md_links(client):
+    llms = html(client.get('/llms.txt'))
+    assert '## Consulting' in llms
+    assert '## Press & Media Commentary' in llms
+    assert '/consulting' in llms
+    assert '/press' in llms
+    assert '/book/' in llms and '.md' in llms
+    assert '/data/' in llms
+
+    full = html(client.get('/llms-full.txt'))
+    assert '## Consulting' in full
+    assert '## Press & Media Commentary' in full
+
+
+def test_conversion_ctas_and_press_research_links(client):
+    pkg_page = html(client.get('/code/r/getdfpdata2'))
+    assert 'href="/consulting"' in pkg_page
+    assert 'href="/books"' in pkg_page
+
+    mcp_page = html(client.get('/mcp'))
+    assert 'href="/consulting"' in mcp_page
+    assert 'href="/books"' in mcp_page
+
+    press_page = html(client.get('/press'))
+    assert '/research#' in press_page
+
+
+def test_backend_metadata_helpers():
+    pt_pub = site.get_publication('2013-rbfin-comunalidades-na-liquidez')
+    en_pub = site.get_publication('2026-frl-ai-10ks')
+    assert site._publication_language(pt_pub) == 'pt'
+    assert site._publication_language(en_pub) == 'en'
+
+    with site.app.test_request_context('/'):
+        book = site.get_book('2024-adfer')
+        schema = site._book_schema(book, include_context=True)
+        assert schema['@context'] == 'https://schema.org'
+        assert schema['@type'] == 'Book'
+        assert 'aggregateRating' in schema
+
+
+def test_data_loader_production_caching(monkeypatch):
+    from website import data_loader
+
+    data_loader.clear_caches()
+    monkeypatch.setattr(site.app, 'testing', False)
+    monkeypatch.setattr(site.app, 'debug', False)
+    try:
+        about1 = data_loader.load_data('about.json')
+        about1['name'] = 'MUTATED'
+        about2 = data_loader.load_data('about.json')
+        assert about2['name'] != 'MUTATED'
+        assert 'about.json' in data_loader._DATA_CACHE
+    finally:
+        data_loader.clear_caches()

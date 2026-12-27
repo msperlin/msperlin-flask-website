@@ -5,12 +5,15 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 import urllib.request
 
 from website.data_loader import load_data_from_folder, load_optional_data
 
 COMMITS_REPO = 'msperlin/msperlin-flask-website'
+_COMMITS_LOCK = threading.Lock()
+_ACTIONS_LOCK = threading.Lock()
 _COMMITS_CACHE = {'commits': None, 'expires': 0.0, 'fetched_at': 0.0, 'stale': False}
 _ACTIONS_CACHE = {'actions': None, 'expires': 0.0, 'fetched_at': 0.0, 'stale': False}
 
@@ -180,93 +183,95 @@ def _commits_from_git(limit):
 
 
 def get_recent_commits(limit=20):
-    """Return the latest commits, with stale-while-error caching."""
-    now = time.time()
-    cached = _COMMITS_CACHE['commits']
-    if cached is not None and now < _COMMITS_CACHE['expires'] and len(cached) >= limit:
-        return cached[:limit]
+    """Return the latest commits, with thread-safe stale-while-error caching."""
+    with _COMMITS_LOCK:
+        now = time.time()
+        cached = _COMMITS_CACHE['commits']
+        if cached is not None and now < _COMMITS_CACHE['expires'] and len(cached) >= limit:
+            return cached[:limit]
 
-    commits = []
-    for fetch in (_commits_from_github, _commits_from_git):
-        try:
-            commits = fetch(limit)
-        except Exception:
-            commits = []
+        commits = []
+        for fetch in (_commits_from_github, _commits_from_git):
+            try:
+                commits = fetch(limit)
+            except Exception:
+                commits = []
+            if commits:
+                break
+
         if commits:
-            break
+            _COMMITS_CACHE['commits'] = commits
+            _COMMITS_CACHE['fetched_at'] = now
+            _COMMITS_CACHE['stale'] = False
+            _COMMITS_CACHE['expires'] = now + 600
+            return commits[:limit]
 
-    if commits:
-        _COMMITS_CACHE['commits'] = commits
-        _COMMITS_CACHE['fetched_at'] = now
+        if cached:
+            _COMMITS_CACHE['stale'] = True
+            _COMMITS_CACHE['expires'] = now + 60
+            return cached[:limit]
+
+        _COMMITS_CACHE['commits'] = []
         _COMMITS_CACHE['stale'] = False
-        _COMMITS_CACHE['expires'] = now + 600
-        return commits[:limit]
-
-    if cached:
-        _COMMITS_CACHE['stale'] = True
         _COMMITS_CACHE['expires'] = now + 60
-        return cached[:limit]
-
-    _COMMITS_CACHE['commits'] = []
-    _COMMITS_CACHE['stale'] = False
-    _COMMITS_CACHE['expires'] = now + 60
-    return []
+        return []
 
 
 def get_recent_actions(limit=30):
-    """Return recent GitHub Actions runs, with stale-while-error caching."""
-    now = time.time()
-    cached = _ACTIONS_CACHE['actions']
-    if cached is not None and now < _ACTIONS_CACHE['expires'] and len(cached) >= limit:
-        return cached[:limit]
+    """Return recent GitHub Actions runs, with thread-safe stale-while-error caching."""
+    with _ACTIONS_LOCK:
+        now = time.time()
+        cached = _ACTIONS_CACHE['actions']
+        if cached is not None and now < _ACTIONS_CACHE['expires'] and len(cached) >= limit:
+            return cached[:limit]
 
-    actions = []
-    try:
-        url = f'https://api.github.com/repos/{COMMITS_REPO}/actions/runs?per_page={limit}'
-        req = urllib.request.Request(url, headers=_github_headers())
-        with urllib.request.urlopen(req, timeout=5) as response:
-            data = json.loads(response.read().decode())
-        for run in data.get('workflow_runs', [])[:limit]:
-            created_iso = run.get('created_at', '')
-            started_iso = run.get('run_started_at') or created_iso
-            updated_iso = run.get('updated_at', '')
-            status = run.get('status') or ''
-            conclusion = run.get('conclusion')
-            state_label, state_class = _action_state(status, conclusion)
-            event = run.get('event') or ''
-            actions.append({
-                'name': run.get('name') or 'Workflow',
-                'status': status,
-                'conclusion': conclusion,
-                'state_label': state_label,
-                'state_class': state_class,
-                'event': event,
-                'event_label': _EVENT_LABELS.get(event, event.replace('_', ' ').title() if event else ''),
-                'created_at': created_iso[:10],
-                'iso_date': created_iso,
-                'relative_time': _relative_time(created_iso),
-                'duration': _format_duration(started_iso, updated_iso) if status == 'completed' else '',
-                'html_url': run.get('html_url'),
-            })
-    except Exception:
         actions = []
+        try:
+            url = f'https://api.github.com/repos/{COMMITS_REPO}/actions/runs?per_page={limit}'
+            req = urllib.request.Request(url, headers=_github_headers())
+            with urllib.request.urlopen(req, timeout=5) as response:
+                data = json.loads(response.read().decode())
+            for run in data.get('workflow_runs', [])[:limit]:
+                created_iso = run.get('created_at', '')
+                started_iso = run.get('run_started_at') or created_iso
+                updated_iso = run.get('updated_at', '')
+                status = run.get('status') or ''
+                conclusion = run.get('conclusion')
+                state_label, state_class = _action_state(status, conclusion)
+                event = run.get('event') or ''
+                actions.append({
+                    'name': run.get('name') or 'Workflow',
+                    'status': status,
+                    'conclusion': conclusion,
+                    'state_label': state_label,
+                    'state_class': state_class,
+                    'event': event,
+                    'event_label': _EVENT_LABELS.get(event, event.replace('_', ' ').title() if event else ''),
+                    'created_at': created_iso[:10],
+                    'iso_date': created_iso,
+                    'relative_time': _relative_time(created_iso),
+                    'duration': _format_duration(started_iso, updated_iso) if status == 'completed' else '',
+                    'html_url': run.get('html_url'),
+                })
+        except Exception:
+            actions = []
 
-    if actions:
-        _ACTIONS_CACHE['actions'] = actions
-        _ACTIONS_CACHE['fetched_at'] = now
+        if actions:
+            _ACTIONS_CACHE['actions'] = actions
+            _ACTIONS_CACHE['fetched_at'] = now
+            _ACTIONS_CACHE['stale'] = False
+            _ACTIONS_CACHE['expires'] = now + 600
+            return actions[:limit]
+
+        if cached:
+            _ACTIONS_CACHE['stale'] = True
+            _ACTIONS_CACHE['expires'] = now + 60
+            return cached[:limit]
+
+        _ACTIONS_CACHE['actions'] = []
         _ACTIONS_CACHE['stale'] = False
-        _ACTIONS_CACHE['expires'] = now + 600
-        return actions[:limit]
-
-    if cached:
-        _ACTIONS_CACHE['stale'] = True
         _ACTIONS_CACHE['expires'] = now + 60
-        return cached[:limit]
-
-    _ACTIONS_CACHE['actions'] = []
-    _ACTIONS_CACHE['stale'] = False
-    _ACTIONS_CACHE['expires'] = now + 60
-    return []
+        return []
 
 
 def normalize_commits(commits):
@@ -366,11 +371,12 @@ def get_data_freshness():
 
 def get_cache_status():
     """Report whether GitHub data is currently served from a stale cache."""
-    stale = bool(_COMMITS_CACHE.get('stale') or _ACTIONS_CACHE.get('stale'))
-    timestamps = [
-        ts for ts in (_COMMITS_CACHE.get('fetched_at', 0.0), _ACTIONS_CACHE.get('fetched_at', 0.0))
-        if ts
-    ]
+    with _COMMITS_LOCK, _ACTIONS_LOCK:
+        stale = bool(_COMMITS_CACHE.get('stale') or _ACTIONS_CACHE.get('stale'))
+        timestamps = [
+            ts for ts in (_COMMITS_CACHE.get('fetched_at', 0.0), _ACTIONS_CACHE.get('fetched_at', 0.0))
+            if ts
+        ]
     fetched_at = max(timestamps) if timestamps else 0.0
     fetched_rel = ''
     if fetched_at:
