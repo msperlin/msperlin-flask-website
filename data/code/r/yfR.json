@@ -2,11 +2,11 @@
     "title": "yfR",
     "description": "Downloads and Organizes Financial Data from Yahoo Finance",
     "date_of_submission": "2022-06-30",
-    "number_of_downloads": 883,
+    "number_of_downloads": 887,
     "link": "https://ropensci.r-universe.dev/yfR",
-    "downloads_last_month": 883,
-    "total_downloads": 60347,
-    "updated_at": "2026-12-20 04:42:39",
+    "downloads_last_month": 887,
+    "total_downloads": 60591,
+    "updated_at": "2026-12-27 05:27:36",
     "history": [
         {
             "date": "2026-11",
@@ -15,8 +15,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 883,
-            "total_downloads": 60347
+            "downloads_last_month": 887,
+            "total_downloads": 60591
         }
     ],
     "github_repo": "ropensci/yfR",

@@ -2,11 +2,11 @@
     "title": "BatchGetSymbols",
     "description": "Downloads and Organizes Financial Data for Multiple Tickers",
     "date_of_submission": "2016-11-06",
-    "number_of_downloads": 855,
+    "number_of_downloads": 882,
     "link": "https://msperlin.r-universe.dev/BatchGetSymbols",
-    "downloads_last_month": 855,
-    "total_downloads": 194167,
-    "updated_at": "2026-12-20 04:42:42",
+    "downloads_last_month": 882,
+    "total_downloads": 194385,
+    "updated_at": "2026-12-27 05:27:39",
     "history": [
         {
             "date": "2026-11",
@@ -15,8 +15,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 855,
-            "total_downloads": 194167
+            "downloads_last_month": 882,
+            "total_downloads": 194385
         }
     ],
     "github_repo": "msperlin/BatchGetSymbols",
