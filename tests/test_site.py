@@ -1056,13 +1056,17 @@ def test_csp_on_json_xml_pdf_and_slide_without_data_script(client):
 
 
 def test_html_weak_etag_and_304(client):
-    first = client.get('/consulting')
-    assert first.status_code == 200
-    etag = first.headers.get('ETag')
-    assert etag and etag.startswith('W/"')
+    for path in ('/', '/consulting'):
+        first = client.get(path)
+        assert first.status_code == 200
+        etag = first.headers.get('ETag')
+        assert etag and etag.startswith('W/"')
+        assert 'Content-Security-Policy' in first.headers
 
-    second = client.get('/consulting', headers={'If-None-Match': etag})
-    assert second.status_code == 304
+        second = client.get(path, headers={'If-None-Match': etag})
+        assert second.status_code == 304
+        # 304 must omit CSP so browsers keep the cached 200 CSP nonce.
+        assert 'Content-Security-Policy' not in second.headers
 
 
 def test_llms_txt_consulting_press_and_md_links(client):
