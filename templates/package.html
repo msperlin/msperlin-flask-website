@@ -218,6 +218,15 @@
         <button class="install-btn" type="button" data-copy-text="{{ bibtex }}"
             aria-label="Copy BibTeX citation for {{ pkg.display_name }}">Copy BibTeX</button>
     </div>
+
+    <aside class="cta-section" aria-label="Consulting and learning resources">
+        <h2>Using {{ pkg.display_name }} in your work?</h2>
+        <p>Need custom financial data pipelines, econometric models, or LLM workflows for your team, or looking for structured textbooks on financial data analysis in R and Python?</p>
+        <div class="action-links">
+            <a class="cta-button" href="{{ url_for('consulting') }}">Financial Data Science Consulting →</a>
+            <a class="read-more" href="{{ url_for('books') }}">Explore Free Online Books →</a>
+        </div>
+    </aside>
 </article>
 {% endblock %}
 

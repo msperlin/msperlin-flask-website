@@ -39,7 +39,12 @@
     <h2>Topics I can comment on</h2>
     <ul class="item-list" data-stagger>
         {% for topic in press.topics %}
-        <li class="item-card reveal"><strong>{{ topic.title }}</strong> — {{ topic.description }}</li>
+        <li class="item-card reveal">
+            <strong>{{ topic.title }}</strong> — {{ topic.description }}
+            {% if topic.research_theme_url %}
+            <span class="meta"> · <a href="{{ topic.research_theme_url }}">Research: {{ topic.research_theme_title }} →</a></span>
+            {% endif %}
+        </li>
         {% endfor %}
     </ul>
 

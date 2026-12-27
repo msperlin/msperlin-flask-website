@@ -1,5 +1,39 @@
 {% extends 'base.html' %}
 
+{% block head_extra %}
+<style>
+.cv-jump-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.75rem;
+    align-items: center;
+    font-size: 0.88rem;
+    padding: 0.65rem 0.9rem;
+    margin: 0 0 1.5rem;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.cv-jump-nav a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+}
+.cv-jump-nav a:hover {
+    text-decoration: underline;
+}
+.cv-jump-sep {
+    color: var(--text-muted);
+    user-select: none;
+}
+@media print {
+    .cv-jump-nav {
+        display: none !important;
+    }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <article class="cv-detail" id="cv">
     <div class="cv-header">
@@ -20,7 +54,31 @@
         <button class="cv-print-btn" type="button" data-print>Print / Save as PDF</button>
     </div>
 
-    <section class="cv-section">
+    <nav class="cv-jump-nav" aria-label="CV sections">
+        <a href="#profile">Profile</a>
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#publications">Publications</a>
+        {% if working_papers %}
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#working-papers">Working Papers</a>
+        {% endif %}
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#books">Books</a>
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#awards">Awards</a>
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#software">Software</a>
+        {% if slides %}
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#talks">Talks</a>
+        {% endif %}
+        {% if news %}
+        <span class="cv-jump-sep" aria-hidden="true">·</span>
+        <a href="#media">Media</a>
+        {% endif %}
+    </nav>
+
+    <section class="cv-section" id="profile">
         <h2>Profile</h2>
         <p>{{ about.bio }}</p>
         <p class="cv-contact">
@@ -35,7 +93,7 @@
         </p>
     </section>
 
-    <section class="cv-section">
+    <section class="cv-section" id="publications">
         <h2>Publications</h2>
         {% for pub in publications %}
         <div class="cv-entry">
@@ -46,7 +104,21 @@
         {% endfor %}
     </section>
 
-    <section class="cv-section">
+    {% if working_papers %}
+    <section class="cv-section" id="working-papers">
+        <h2>Working Papers &amp; Preprints</h2>
+        {% for wp in working_papers %}
+        <div class="cv-entry">
+            <h3><span class="cv-year">{{ wp.year }}</span>{{ wp.title }}</h3>
+            <p>{% if wp.authors %}{{ wp.authors }} · {% endif %}<em>Working Paper / Preprint</em>{% if wp.doi %} · <a
+                    href="https://doi.org/{{ wp.doi }}">doi:{{ wp.doi }}</a>{% elif wp.link %} · <a
+                    href="{{ wp.link }}">SSRN / Preprint</a>{% endif %}</p>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="cv-section" id="books">
         <h2>Books</h2>
         {% for book in books %}
         <div class="cv-entry">
@@ -57,7 +129,7 @@
         {% endfor %}
     </section>
 
-    <section class="cv-section">
+    <section class="cv-section" id="awards">
         <h2>Awards and Honors</h2>
         {% for award in awards %}
         <div class="cv-entry">
@@ -67,7 +139,7 @@
         {% endfor %}
     </section>
 
-    <section class="cv-section">
+    <section class="cv-section" id="software">
         <h2>Open-Source Software</h2>
         {% for pkg in code %}
         <div class="cv-entry">
@@ -78,7 +150,7 @@
     </section>
 
     {% if slides %}
-    <section class="cv-section">
+    <section class="cv-section" id="talks">
         <h2>Invited Talks &amp; Seminars</h2>
         {% for slide in slides %}
         <div class="cv-entry">
@@ -90,7 +162,7 @@
     {% endif %}
 
     {% if news %}
-    <section class="cv-section">
+    <section class="cv-section" id="media">
         <h2>Selected Media Coverage</h2>
         {% for item in news %}
         <div class="cv-entry">
