@@ -68,9 +68,9 @@
         <li class="item-card pkg-item reveal"
             data-search="{{ (pkg.name ~ ' ' ~ (pkg.description or '')) | lower }}">
             <div class="pkg-card-head">
-                <div>
-                    {% if is_mcp %}<span class="tag-pill">MCP Server</span> {% endif %}
-                    <strong><a href="{{ url_for('package_detail', ecosystem='python', slug=pkg.slug) }}">{{ pkg.name }}</a></strong>: {{ pkg.description }}
+                <div class="pkg-card-title">
+                    {% if is_mcp %}<span class="tag-pill">MCP Server</span>{% endif %}
+                    <h3><a href="{{ url_for('package_detail', ecosystem='python', slug=pkg.slug) }}">{{ pkg.name }}</a></h3>
                 </div>
                 {% if pkg.pypi_link %}
                 <button class="install-btn" type="button"
@@ -80,16 +80,20 @@
                 </button>
                 {% endif %}
             </div>
-            <small>
+            {% if pkg.description %}
+            <p class="card-desc">{{ pkg.description }}</p>
+            {% endif %}
+            <div class="action-links">
                 <a href="{{ url_for('package_detail', ecosystem='python', slug=pkg.slug) }}">Details &amp; citation</a>
-                {%- if links %} | {% endif -%}
-                {%- for link in links %}<a href="{{ link.url }}">{{ link.label }}</a>{% if not loop.last %} | {% endif %}{% endfor -%}
-                {%- if pkg.github_stars %} <span class="gh-stat" title="GitHub stars">★ {{ "{:,}".format(pkg.github_stars) }}</span>{% endif -%}
-                {%- if pkg.github_forks %} <span class="gh-stat" title="GitHub forks">⑂ {{ "{:,}".format(pkg.github_forks) }}</span>{% endif -%}
-                {%- if pkg.github_last_push %} <span class="gh-stat" title="Last GitHub push">Last push: {{ pkg.github_last_push }}</span>{% endif -%}
-                {%- if links and pkg.get('number_of_downloads') is not none %} | {% endif -%}
-                {%- if pkg.get('number_of_downloads') is not none %}<em>Downloads last month: {{ pkg.number_of_downloads }} | Total downloads: {{ pkg.total_downloads }}</em>{% endif -%}
-            </small>
+                {% for link in links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>{% endfor %}
+            </div>
+            <p class="meta">
+                {% if pkg.get('number_of_downloads') is not none %}<span>Last month: {{ "{:,}".format(pkg.number_of_downloads | int) }}</span>{% endif %}
+                {% if pkg.get('total_downloads') is not none %}<span>All-time: {{ "{:,}".format(pkg.total_downloads | int) }}</span>{% endif %}
+                {% if pkg.github_stars %}<span class="gh-stat" title="GitHub stars">★ {{ "{:,}".format(pkg.github_stars) }}</span>{% endif %}
+                {% if pkg.github_forks %}<span class="gh-stat" title="GitHub forks">⑂ {{ "{:,}".format(pkg.github_forks) }}</span>{% endif %}
+                {% if pkg.github_last_push %}<span class="gh-stat" title="Last GitHub push">Last push: {{ pkg.github_last_push }}</span>{% endif %}
+            </p>
         </li>
         {% endfor %}
     </ul>

@@ -39,10 +39,23 @@
     <ul class="item-list" data-stagger>
         {% for i_data in data %}
         <li class="item-card reveal">
-            <b><a href="{{ url_for('dataset_detail', slug=i_data.slug) }}">{{ i_data.name }}</a></b>: {{ i_data.description }}
-            <a href="{{ i_data.link }}" aria-label="Download {{ i_data.name }} dataset">Download</a>
-            <a href="{{ url_for('dataset_detail', slug=i_data.slug) }}"
-                aria-label="Details for {{ i_data.name }} dataset">Details</a>
+            <h3><a href="{{ url_for('dataset_detail', slug=i_data.slug) }}">{{ i_data.name }}</a></h3>
+            <p class="card-desc">{{ i_data.description }}</p>
+            <div class="action-links">
+                <a href="{{ i_data.link }}" target="_blank" rel="noopener noreferrer"
+                    aria-label="Download {{ i_data.name }} dataset (opens in a new tab)">Download</a>
+                <a href="{{ url_for('dataset_detail', slug=i_data.slug) }}"
+                    aria-label="Details for {{ i_data.name }} dataset">Details</a>
+            </div>
+            {% if i_data.coverage or i_data.frequency or i_data.doi %}
+            <p class="meta">
+                {% if i_data.coverage %}{{ i_data.coverage }}{% endif %}
+                {% if i_data.coverage and i_data.frequency %} · {% endif %}
+                {% if i_data.frequency %}{{ i_data.frequency }}{% endif %}
+                {% if (i_data.coverage or i_data.frequency) and i_data.doi %} · {% endif %}
+                {% if i_data.doi %}DOI: {{ i_data.doi }}{% endif %}
+            </p>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>

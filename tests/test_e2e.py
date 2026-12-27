@@ -438,6 +438,14 @@ def test_mobile_nav_drawer_and_dropdown_navigation(mobile_page, live_server):
     expect(mobile_page).to_have_url(live_server + '/mcp')
     expect(mobile_page.locator('h1')).to_have_text('Brazilian Financial Data MCP Servers')
 
+    # Re-open mobile drawer and close by clicking outside header (on scrim)
+    mobile_page.locator('[data-nav-toggle]').click()
+    expect(mobile_page.locator('body')).to_have_class('nav-open')
+    expect(mobile_page.locator('[data-nav-scrim]')).to_be_visible()
+    mobile_page.locator('[data-nav-scrim]').click(position={'x': 10, 'y': 750}, force=True)
+    expect(mobile_page.locator('[data-nav-toggle]')).to_have_attribute('aria-expanded', 'false')
+    assert 'nav-open' not in (mobile_page.locator('body').get_attribute('class') or '')
+
     # Re-open mobile drawer and close with Escape (restores focus to toggle)
     mobile_page.locator('[data-nav-toggle]').click()
     expect(mobile_page.locator('body')).to_have_class('nav-open')
@@ -477,6 +485,12 @@ def test_theme_toggle_persists_and_rerenders_charts(page, live_server):
                 'topCitedChart', 'researchTopicsChart', 'topJournalsChart'):
         _assert_chart_rendered(page, cid)
 
+    # Compact charts sit in .chart-grid and every chart exposes a no-JS data table
+    expect(page.locator('.chart-grid .chart-card').first).to_be_visible()
+    first_table_details = page.locator('details.chart-data-table').first
+    first_table_details.locator('summary').click()
+    expect(first_table_details.locator('table tbody tr').first).to_be_visible()
+
     # Toggle back to light mode on chart page — charts cleanly destroy & re-render
     page.locator('[data-theme-toggle]').click()
     expect(html_el).to_have_attribute('data-theme', 'light')
@@ -493,6 +507,12 @@ def test_theme_toggle_persists_and_rerenders_charts(page, live_server):
 def test_home_page_clicks_and_images(page, live_server):
     page.goto(live_server + '/')
     _assert_images_loaded(page)
+
+    # Start here highlight strip links to key sections
+    expect(page.locator('.start-here-grid .start-here-card')).to_have_count(4)
+    page.locator('.start-here-card', has_text='MCP Servers & AI Tools').click()
+    expect(page).to_have_url(live_server + '/mcp')
+    page.goto(live_server + '/')
 
     # Click a research interest pill -> jumps to /search?q=... with results
     first_pill = page.locator('.interest-pills a.tag-pill').first
@@ -592,6 +612,15 @@ def test_publications_filter_sort_and_clear(page, live_server):
     expect(page.locator('[data-pub-count]')).to_have_text(f'{total} of {total} shown')
     assert '?' not in page.url
 
+    # Open Access only toggle narrows list and syncs ?oa=1
+    oa_checkbox = page.locator('[data-pub-oa]')
+    oa_checkbox.check()
+    assert 'oa=1' in page.url
+    visible_oa = page.locator('#pubList .publication-item:not([hidden])').count()
+    assert 0 < visible_oa <= total
+    oa_checkbox.uncheck()
+    assert 'oa=1' not in page.url
+
     # Sort oldest first -> years should be non-decreasing
     sort_select = page.locator('[data-pub-sort]')
     sort_select.select_option('oldest')
@@ -663,7 +692,11 @@ def test_publications_cite_modal_and_downloads(page, live_server):
     expect(modal).to_have_class('modal is-open')
     expect(page.locator('main')).to_have_attribute('inert', '')
 
-    # Citation fields populated
+    # Citation fields populated (BibTeX tab active by default)
+    expect(page.locator('#citeTabBibtex')).to_have_attribute('aria-selected', 'true')
+    expect(page.locator('#citePanelBibtex')).to_be_visible()
+    expect(page.locator('#citePanelApa')).to_be_hidden()
+
     bibtex_val = page.locator('#bibtexOutput').input_value()
     apa_val = page.locator('#apaOutput').input_value()
     abnt_val = page.locator('#abntOutput').input_value()
@@ -673,17 +706,22 @@ def test_publications_cite_modal_and_downloads(page, live_server):
     assert len(abnt_val) > 20
     assert len(chicago_val) > 20
 
-    # Copy BibTeX / APA / ABNT / Chicago buttons
-    for btn_id, expected_snippet in (
-        ('#copyBtn', '@article{'),
-        ('#copyApaBtn', apa_val[:20]),
-        ('#copyAbntBtn', abnt_val[:20]),
-        ('#copyChicagoBtn', chicago_val[:20]),
+    # Switch tabs and click Copy BibTeX / APA / ABNT / Chicago buttons
+    for tab_id, btn_id, expected_snippet in (
+        ('#citeTabBibtex', '#copyBtn', '@article{'),
+        ('#citeTabApa', '#copyApaBtn', apa_val[:20]),
+        ('#citeTabAbnt', '#copyAbntBtn', abnt_val[:20]),
+        ('#citeTabChicago', '#copyChicagoBtn', chicago_val[:20]),
     ):
+        tab = page.locator(tab_id)
+        tab.click()
+        expect(tab).to_have_attribute('aria-selected', 'true')
         btn = page.locator(btn_id)
+        expect(btn).to_be_visible()
         btn.click()
         expect(btn).to_have_text('Copied!')
         assert expected_snippet in _read_clipboard(page)
+    expect(page.locator('#srAnnouncer')).to_contain_text('copied to clipboard')
 
     # Copy DOI button
     expect(page.locator('#citeDoiRow')).to_be_visible()
@@ -748,6 +786,12 @@ def test_publication_detail_interactions_and_cross_links(page, live_server):
     expect(page.locator('#copyBtn')).to_have_text('Copied!')
     page.locator('[data-cite-close]').click()
     expect(page.locator('#citeModal')).to_be_hidden()
+
+    # Inline Copy BibTeX button on publication detail page
+    copy_bib_btn = page.locator('.code-snippet-block button[data-copy-text]')
+    copy_bib_btn.click()
+    expect(copy_bib_btn).to_have_class('install-btn is-copied')
+    assert '@article{' in _read_clipboard(page)
 
     # Download .bib and .ris
     with page.expect_download() as dl_bib:
@@ -819,6 +863,10 @@ def test_books_detail_and_rendered_online_book(page, live_server):
     expect(page.locator('h1')).to_have_text(book_title)
     _assert_images_loaded(page)
     expect(page.locator('pre.pub-bibtex')).to_be_visible()
+    book_copy_btn = page.locator('.code-snippet-block button[data-copy-text]')
+    book_copy_btn.click()
+    expect(book_copy_btn).to_have_class('install-btn is-copied')
+    assert '@book{' in _read_clipboard(page)
 
     # Click a rendered online book chapter link (points to /books/<name>/...)
     toc_link = page.locator('ol.book-toc a').first
@@ -847,11 +895,12 @@ def test_code_r_filter_copy_chart_and_package_detail(page, live_server):
     assert total > 5
     expect(page.locator('[data-pkg-count]')).to_have_text(f'{total} of {total} shown')
 
-    # Filter R packages
+    # Filter R packages and verify URL ?q= sync
     search = page.locator('[data-pkg-search]')
     search.fill('GetDFPData2')
     expect(page.locator('[data-pkg-list] .pkg-item:not([hidden])')).to_have_count(1)
     expect(page.locator('[data-pkg-count]')).to_have_text(f'1 of {total} shown')
+    assert 'q=GetDFPData2' in page.url
 
     # Empty state
     search.fill('zzzznonexistentpkg')
@@ -861,6 +910,7 @@ def test_code_r_filter_copy_chart_and_package_detail(page, live_server):
     page.locator('[data-pkg-clear]').click()
     expect(page.locator('[data-pkg-empty]')).to_be_hidden()
     expect(page.locator('[data-pkg-count]')).to_have_text(f'{total} of {total} shown')
+    assert 'q=' not in page.url
 
     # Click install command copy button
     install_btn = page.locator('[data-pkg-list] button.install-btn').first
@@ -986,6 +1036,10 @@ def test_data_and_dataset_detail_clicks(page, live_server):
     expect(page).to_have_url(re.compile(r'/data/'))
     expect(page.locator('h1')).to_be_visible()
     expect(page.locator('pre.pub-bibtex')).to_be_visible()
+    ds_copy_btn = page.locator('.code-snippet-block button[data-copy-text]')
+    ds_copy_btn.click()
+    expect(ds_copy_btn).to_have_class('install-btn is-copied')
+    assert '@' in _read_clipboard(page)
 
     # Back to /data
     page.locator('a.back-link', has_text='All data').click()
@@ -1131,6 +1185,9 @@ def test_search_type_filters_shortcuts_and_404(page, live_server):
     # Ctrl+K navigates to /search
     page.keyboard.press('Control+k')
     expect(page).to_have_url(live_server + '/search')
+
+    # Empty search page shows starter suggestion chips
+    expect(page.locator('.search-suggestions a.tag-pill').first).to_be_visible()
 
     # Submit a search query using real typing and button click
     page.locator('#site-search').fill('Brazil')

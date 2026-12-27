@@ -16,9 +16,13 @@
         {% endif %}
     </p>
 
-    <p class="meta">
+    <div class="pub-header-actions">
         <a class="read-more" href="{{ url_for('publications_charts') }}">Charts&nbsp;→</a>
-    </p>
+        <div class="pub-header-exports">
+            <a class="pub-export-link" href="{{ url_for('publication_bibtex', slug='all') }}">Download all (.bib)</a>
+            <a class="pub-export-link" href="{{ url_for('publication_ris', slug='all') }}">Download all (.ris)</a>
+        </div>
+    </div>
 
     <div class="pub-controls">
         <label class="field">
@@ -27,7 +31,7 @@
                 <circle cx="11" cy="11" r="7"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="search" data-pub-search placeholder="Search title, author, or journal…"
+            <input type="search" data-pub-search placeholder="Search title, author, journal, or topic…"
                 aria-label="Search publications">
         </label>
         <select data-pub-year aria-label="Filter by year">
@@ -42,9 +46,11 @@
             <option value="citations">Most cited (OpenAlex)</option>
             <option value="if">Impact Factor (high to low)</option>
         </select>
+        <label class="pub-oa-toggle">
+            <input type="checkbox" data-pub-oa>
+            <span>Open Access only</span>
+        </label>
         <button class="pub-clear" type="button" data-pub-clear>Clear</button>
-        <a class="pub-clear" href="{{ url_for('publication_bibtex', slug='all') }}">Download all (.bib)</a>
-        <a class="pub-clear" href="{{ url_for('publication_ris', slug='all') }}">Download all (.ris)</a>
         <span class="result-count" aria-live="polite" aria-atomic="true"
             data-pub-count>{{ total_publications }} of {{ total_publications }} shown</span>
     </div>
@@ -64,7 +70,8 @@
         <li class="item-card publication-item reveal" data-year="{{ pub.year }}"
             data-impact-factor="{{ pub.impact_factor or 0 }}"
             data-citations="{{ pub_citations }}"
-            data-search="{{ (pub.title ~ ' ' ~ (pub.authors or '') ~ ' ' ~ (pub.journal or '')) | lower }}">
+            data-open-access="{{ 'true' if pub.open_access_url else 'false' }}"
+            data-search="{{ (pub.title ~ ' ' ~ (pub.authors or '') ~ ' ' ~ (pub.journal or '') ~ ' ' ~ ((pub.topics or []) | join(' '))) | lower }}">
             <div class="publication-content">
                 <h3><a href="{{ url_for('publication_detail', slug=pub.slug) }}">{{ pub.title }}</a></h3>
                 {% if pub.authors %}
@@ -99,6 +106,34 @@
     </ul>
 
     <p class="empty-state" data-pub-empty hidden>No publications match your search.</p>
+
+    {% if working_papers %}
+    <div class="working-papers-section reveal" aria-labelledby="working-papers-heading">
+        <h2 id="working-papers-heading">Working Papers &amp; Preprints</h2>
+        <p class="meta">Active manuscripts and preprints not yet counted in the peer-reviewed metrics above.</p>
+        <ul class="item-list">
+            {% for wp in working_papers %}
+            <li class="item-card">
+                <h3>
+                    {% if wp.link %}
+                    <a href="{{ wp.link }}" target="_blank" rel="noopener noreferrer">{{ wp.title }}<span class="ext-arrow" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+                    {% else %}
+                    {{ wp.title }}
+                    {% endif %}
+                </h3>
+                {% if wp.authors %}
+                <p class="meta"><strong>{{ wp.authors }}</strong></p>
+                {% endif %}
+                <p class="meta">
+                    <span class="tag-pill">{{ wp.status or 'Working Paper' }}</span>
+                    {% if wp.year %}{{ wp.year }}{% endif %}
+                    {% if wp.journal or wp.venue %} · {{ wp.journal or wp.venue }}{% endif %}
+                </p>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
 </section>
 {% endblock %}
 

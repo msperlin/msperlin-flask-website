@@ -32,9 +32,10 @@
     {% endif %}
     <div class="search-results" data-search-results>
         {% for result in results %}
-        <a class="search-result" href="{{ result.url }}" data-result-type="{{ result.type }}">
+        {% set is_external = (result.url or '').startswith('http://') or (result.url or '').startswith('https://') %}
+        <a class="search-result" href="{{ result.url }}" data-result-type="{{ result.type }}"{% if is_external %} target="_blank" rel="noopener noreferrer"{% endif %}>
             <span class="search-type">{{ result.type }}</span>
-            <h2>{{ result.title_html | safe }}</h2>
+            <h2>{{ result.title_html | safe }}{% if is_external %}<span class="ext-arrow" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span>{% endif %}</h2>
             {% if result.snippet_html %}
             <p class="search-snippet">{{ result.snippet_html | safe }}</p>
             {% endif %}
@@ -48,6 +49,12 @@
     {% else %}
     <p class="empty-state">Type a term above to get started. Searching is case-insensitive and matches all words you
         enter.</p>
+    <div class="search-suggestions" aria-label="Suggested searches">
+        <span class="interest-label">Try searching for:</span>
+        {% for term in ['liquidity', 'CVM', 'FinBERT', 'MCP', 'Tesouro Direto', 'predatory publishing'] %}
+        <a class="tag-pill" href="{{ url_for('search', q=term) }}">{{ term }}</a>
+        {% endfor %}
+    </div>
     {% endif %}
 </section>
 {% endblock %}

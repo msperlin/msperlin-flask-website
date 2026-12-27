@@ -1,6 +1,11 @@
 {% extends 'base.html' %}
 
 {% block head_extra %}
+{% if book_schema %}
+<script nonce="{{ csp_nonce }}" type="application/ld+json">
+{{ book_schema | tojson }}
+</script>
+{% else %}
 {% set cover_path = book.cover_image if (book.cover_image or '').startswith('/') else '/' ~ (book.cover_image or '') %}
 <script nonce="{{ csp_nonce }}" type="application/ld+json">
 {
@@ -17,6 +22,7 @@
   "isbn": {{ book.isbn | tojson }}{% endif %}
 }
 </script>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -65,6 +71,7 @@
         {% if book.epub_url %}<a href="{{ book.epub_url }}">EPUB</a>{% endif %}
         {% if book.solutions_url %}<a href="{{ book.solutions_url }}">Solutions</a>{% endif %}
         {% if book.sample_chapter %}<a href="{{ book.sample_chapter }}">Sample chapter</a>{% endif %}
+        <a href="/book/{{ book.slug }}.md">Markdown (.md)</a>
         <a href="{{ errata_mailto }}">Report an error</a>
     </div>
 
@@ -150,7 +157,11 @@
     {% endif %}
 
     <h2>Reference</h2>
-    <pre class="pub-bibtex">{{ bibtex }}</pre>
+    <div class="code-snippet-block">
+        <pre class="pub-bibtex">{{ bibtex }}</pre>
+        <button class="install-btn" type="button" data-copy-text="{{ bibtex }}"
+            aria-label="Copy BibTeX citation for {{ book.title }}">Copy BibTeX</button>
+    </div>
 
     {% if other_books %}
     <section class="book-also-by">
@@ -159,7 +170,8 @@
             {% for other in other_books %}
             <a class="book-mini-card" href="{{ url_for('book_detail', slug=other.slug) }}">
                 {% if other.cover_image %}
-                <img src="{{ other.cover_image | opt_url }}" alt="" loading="lazy" decoding="async">
+                {% set other_cover = img_dims(other.cover_image) %}
+                <img src="{{ other.cover_image | opt_url }}" {% if other_cover.w %}width="{{ other_cover.w }}" height="{{ other_cover.h }}"{% endif %} alt="" loading="lazy" decoding="async">
                 {% endif %}
                 <span class="book-mini-text">
                     <strong>{{ other.title }}</strong>

@@ -16,8 +16,24 @@
 {% elif publication.link %}
 <meta name="citation_public_url" content="{{ publication.link }}">
 {% endif %}
+{% if publication.volume %}
+<meta name="citation_volume" content="{{ publication.volume }}">
+{% endif %}
+{% if publication.issue %}
+<meta name="citation_issue" content="{{ publication.issue }}">
+{% endif %}
+{% if publication.first_page %}
+<meta name="citation_firstpage" content="{{ publication.first_page }}">
+{% endif %}
+{% if publication.last_page %}
+<meta name="citation_lastpage" content="{{ publication.last_page }}">
+{% endif %}
+{% set _pdf_url = citation_pdf_url or publication.open_access_url %}
+{% if _pdf_url %}
+<meta name="citation_pdf_url" content="{{ _pdf_url }}">
+{% endif %}
 <meta name="citation_abstract_html_url" content="{{ canonical }}">
-<meta name="citation_language" content="en">
+<meta name="citation_language" content="{{ pub_language or publication.language or 'en' }}">
 
 <script nonce="{{ csp_nonce }}" type="application/ld+json">
 {
@@ -170,7 +186,11 @@
     {% endif %}
 
     <h2>Reference</h2>
-    <pre class="pub-bibtex">{{ bibtex }}</pre>
+    <div class="code-snippet-block">
+        <pre class="pub-bibtex">{{ bibtex }}</pre>
+        <button class="install-btn" type="button" data-copy-text="{{ bibtex }}"
+            aria-label="Copy BibTeX citation for {{ publication.title }}">Copy BibTeX</button>
+    </div>
 
     {% if related_publications %}
     <h2>Related Publications</h2>
