@@ -1012,6 +1012,12 @@ def test_working_papers_and_cv_jump_nav(client):
     pub_dois = {p.get('doi') for p in site.get_publications()}
     assert '10.2139/ssrn.7683645' not in pub_dois
 
+    # /publications renders Working Papers & Preprints at the top before peer-reviewed list
+    pubs_page = html(client.get('/publications'))
+    assert 'Working Papers &amp; Preprints' in pubs_page
+    assert 'Peer-Reviewed Publications' in pubs_page
+    assert pubs_page.index('Working Papers &amp; Preprints') < pubs_page.index('id="pubList"')
+
     # CV renders Working Papers section and compact jump nav
     cv_page = html(client.get('/cv'))
     assert 'cv-jump-nav' in cv_page
