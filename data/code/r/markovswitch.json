@@ -10,7 +10,7 @@
     "github_repo": "msperlin/markovswitch",
     "github_stars": 0,
     "github_forks": 0,
-    "github_last_push": "2026-12-23",
+    "github_last_push": "2026-12-25",
     "updated_at": null,
     "quickstart": "pak::pak(\"msperlin/markovswitch\")\n\nlibrary(markovswitch)\ndata(sp500_monthly)\n\nfit <- ms_fit(\n  ret ~ 1,\n  data = sp500_monthly,\n  k = 2,\n  dist = \"Normal\",\n  sort_regimes = \"sigma\"\n)\nsummary(fit)"
 }
