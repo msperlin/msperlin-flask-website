@@ -1676,13 +1676,13 @@ def site_log():
     cache_status = get_cache_status()
 
     pub_count = len(get_publications())
-    book_count = len(load_data_from_folder('data/books'))
+    book_count = len(load_data_from_folder('books'))
     pkg_count = (
-        len(load_data_from_folder('data/code/r'))
-        + len(load_data_from_folder('data/code/python'))
+        len(load_data_from_folder('code/r'))
+        + len(load_data_from_folder('code/python'))
     )
-    dataset_count = len(load_data_from_folder('data/datasets'))
-    news_count = len(load_data_from_folder('data/news'))
+    dataset_count = len(load_data_from_folder('datasets'))
+    news_count = len(load_data_from_folder('news'))
     total_content = pub_count + book_count + pkg_count + dataset_count + news_count
 
     latest_sync_dates = [s['date'] for s in data_sources if s['date'] != 'Unknown']

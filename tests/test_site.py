@@ -891,6 +891,9 @@ def test_site_log_helpers_and_rendering(client, monkeypatch):
     assert 'Google Scholar Metrics' in source_names
     assert 'OpenAlex Citations' in source_names
     assert 'CRAN Package Downloads' in source_names
+    for src in freshness:
+        assert src['date'] != 'Unknown', f"{src['name']} missing last-synced date"
+        assert re.fullmatch(r'\d{4}-\d{2}-\d{2}', src['date'])
 
     # Stale-while-error cache keeps previous commits when fetch fails
     monkeypatch.setitem(github_log._COMMITS_CACHE, 'commits', [{'hash': '1234567', 'message': 'Cached'}])
@@ -933,3 +936,5 @@ def test_site_log_helpers_and_rendering(client, monkeypatch):
     assert 'Update CRAN downloads for R packages' in page
     assert '/publications.json' in page
     assert '/llms.txt' in page
+    assert 'Latest sync: Unknown' not in page
+    assert '0 books · 0 pkgs' not in page

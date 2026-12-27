@@ -336,11 +336,11 @@ def _latest_package_timestamp(folder):
 
 def get_data_freshness():
     """Collect last-sync timestamps for the site's automated local data pipelines."""
-    gscholar = load_optional_data('data/stats/gscholar.json') or {}
-    openalex = load_optional_data('data/stats/openalex.json') or {}
-    amazon = load_optional_data('data/stats/amazon_books.json') or {}
-    cran_ts = _latest_package_timestamp('data/code/r')
-    pypi_ts = _latest_package_timestamp('data/code/python')
+    gscholar = load_optional_data('stats/gscholar.json') or {}
+    openalex = load_optional_data('stats/openalex.json') or {}
+    amazon = load_optional_data('stats/amazon_books.json') or {}
+    cran_ts = _latest_package_timestamp('code/r')
+    pypi_ts = _latest_package_timestamp('code/python')
 
     raw_sources = [
         ('Google Scholar Metrics', gscholar.get('date_retrieval', ''), 'Manual', '/publications'),
