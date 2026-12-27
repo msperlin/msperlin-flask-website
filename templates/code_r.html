@@ -67,9 +67,7 @@
         <li class="item-card pkg-item reveal"
             data-search="{{ (pkg.title ~ ' ' ~ (pkg.description or '')) | lower }}">
             <div class="pkg-card-head">
-                <div>
-                    <strong><a href="{{ url_for('package_detail', ecosystem='r', slug=pkg.slug) }}">{{ pkg.title }}</a></strong>: {{ pkg.description }}
-                </div>
+                <h3><a href="{{ url_for('package_detail', ecosystem='r', slug=pkg.slug) }}">{{ pkg.title }}</a></h3>
                 {% if pkg.install_cmd %}
                 <button class="install-btn" type="button"
                     data-copy-text="{{ pkg.install_cmd }}"
@@ -78,17 +76,22 @@
                 </button>
                 {% endif %}
             </div>
-            <small>
+            {% if pkg.description %}
+            <p class="card-desc">{{ pkg.description }}</p>
+            {% endif %}
+            <div class="action-links">
                 <a href="{{ url_for('package_detail', ecosystem='r', slug=pkg.slug) }}">Details &amp; citation</a>
-                {% if pkg.link and pkg.link != pkg.github_url %} | <a href="{{ pkg.link }}">{% if 'r-universe.dev' in pkg.link %}R-universe{% else %}Docs{% endif %}</a>{% endif %}
-                {% if pkg.github_url %} | <a href="{{ pkg.github_url }}">GitHub</a>{% endif %}
-                {% if pkg.date_of_submission or pkg.get('number_of_downloads') is not none %}
-                | <em>{% if pkg.date_of_submission %}Submitted to CRAN on: {{ pkg.date_of_submission }}{% endif %}{% if pkg.date_of_submission and pkg.get('number_of_downloads') is not none %} | {% endif %}{% if pkg.get('number_of_downloads') is not none %}Downloads last month: {{ pkg.number_of_downloads }} | Total downloads: {{ pkg.total_downloads }}{% endif %}</em>
-                {% endif %}
+                {% if pkg.link and pkg.link != pkg.github_url %}<a href="{{ pkg.link }}" target="_blank" rel="noopener noreferrer">{% if 'r-universe.dev' in pkg.link %}R-universe{% else %}Docs{% endif %}</a>{% endif %}
+                {% if pkg.github_url %}<a href="{{ pkg.github_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>{% endif %}
+            </div>
+            <p class="meta">
+                {% if pkg.date_of_submission %}<span>Submitted to CRAN: {{ pkg.date_of_submission }}</span>{% endif %}
+                {% if pkg.get('number_of_downloads') is not none %}<span>Last month: {{ "{:,}".format(pkg.number_of_downloads | int) }}</span>{% endif %}
+                {% if pkg.get('total_downloads') is not none %}<span>All-time: {{ "{:,}".format(pkg.total_downloads | int) }}</span>{% endif %}
                 {% if pkg.github_stars %}<span class="gh-stat" title="GitHub stars">★ {{ "{:,}".format(pkg.github_stars) }}</span>{% endif %}
                 {% if pkg.github_forks %}<span class="gh-stat" title="GitHub forks">⑂ {{ "{:,}".format(pkg.github_forks) }}</span>{% endif %}
                 {% if pkg.github_last_push %}<span class="gh-stat" title="Last GitHub push">Last push: {{ pkg.github_last_push }}</span>{% endif %}
-            </small>
+            </p>
         </li>
         {% endfor %}
     </ul>

@@ -1,34 +1,53 @@
 <!-- Cite modal, shared by the publications list and detail pages -->
 <div id="citeModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="citeModalTitle">
     <div class="modal-content">
-        <button class="close-btn" data-cite-close aria-label="Close">&times;</button>
+        <button type="button" class="close-btn" data-cite-close aria-label="Close">&times;</button>
         <h3 id="citeModalTitle">Cite this publication</h3>
 
-        <p>BibTeX</p>
-        <textarea id="bibtexOutput" class="modal-textarea" readonly></textarea>
-        <button id="copyBtn" class="copy-btn">Copy BibTeX</button>
+        <div class="cite-tabs" role="tablist" aria-label="Citation formats">
+            <button type="button" role="tab" id="citeTabBibtex" class="cite-tab is-active"
+                aria-selected="true" aria-controls="citePanelBibtex" data-cite-tab="bibtex">BibTeX</button>
+            <button type="button" role="tab" id="citeTabApa" class="cite-tab"
+                aria-selected="false" aria-controls="citePanelApa" tabindex="-1" data-cite-tab="apa">APA</button>
+            <button type="button" role="tab" id="citeTabAbnt" class="cite-tab"
+                aria-selected="false" aria-controls="citePanelAbnt" tabindex="-1" data-cite-tab="abnt">ABNT</button>
+            <button type="button" role="tab" id="citeTabChicago" class="cite-tab"
+                aria-selected="false" aria-controls="citePanelChicago" tabindex="-1" data-cite-tab="chicago">Chicago</button>
+        </div>
 
-        <p>APA</p>
-        <textarea id="apaOutput" class="modal-textarea" readonly></textarea>
-        <button id="copyApaBtn" class="copy-btn">Copy APA</button>
+        <div id="citePanelBibtex" class="cite-panel is-active" role="tabpanel" aria-labelledby="citeTabBibtex" data-cite-panel="bibtex">
+            <label class="cite-panel-label" for="bibtexOutput">BibTeX</label>
+            <textarea id="bibtexOutput" class="modal-textarea" readonly></textarea>
+            <button type="button" id="copyBtn" class="copy-btn" data-label="Copy BibTeX">Copy BibTeX</button>
+        </div>
 
-        <p>ABNT</p>
-        <textarea id="abntOutput" class="modal-textarea" readonly></textarea>
-        <button id="copyAbntBtn" class="copy-btn">Copy ABNT</button>
+        <div id="citePanelApa" class="cite-panel" role="tabpanel" aria-labelledby="citeTabApa" data-cite-panel="apa">
+            <label class="cite-panel-label" for="apaOutput">APA</label>
+            <textarea id="apaOutput" class="modal-textarea" readonly></textarea>
+            <button type="button" id="copyApaBtn" class="copy-btn" data-label="Copy APA">Copy APA</button>
+        </div>
 
-        <p>Chicago</p>
-        <textarea id="chicagoOutput" class="modal-textarea" readonly></textarea>
-        <button id="copyChicagoBtn" class="copy-btn">Copy Chicago</button>
+        <div id="citePanelAbnt" class="cite-panel" role="tabpanel" aria-labelledby="citeTabAbnt" data-cite-panel="abnt">
+            <label class="cite-panel-label" for="abntOutput">ABNT</label>
+            <textarea id="abntOutput" class="modal-textarea" readonly></textarea>
+            <button type="button" id="copyAbntBtn" class="copy-btn" data-label="Copy ABNT">Copy ABNT</button>
+        </div>
+
+        <div id="citePanelChicago" class="cite-panel" role="tabpanel" aria-labelledby="citeTabChicago" data-cite-panel="chicago">
+            <label class="cite-panel-label" for="chicagoOutput">Chicago</label>
+            <textarea id="chicagoOutput" class="modal-textarea" readonly></textarea>
+            <button type="button" id="copyChicagoBtn" class="copy-btn" data-label="Copy Chicago">Copy Chicago</button>
+        </div>
 
         <div id="citeDoiRow" hidden>
-            <p>DOI</p>
+            <p class="cite-meta-label">DOI</p>
             <p class="cite-doi"><code id="citeDoi"></code>
                 <button id="copyDoiBtn" class="install-btn" type="button">Copy DOI</button>
             </p>
         </div>
 
         <div id="citeShare" hidden>
-            <p>Share</p>
+            <p class="cite-meta-label">Share</p>
             <p class="cite-share">
                 <a data-share="linkedin" href="#" target="_blank" rel="noopener noreferrer">LinkedIn</a>
                 <a data-share="bluesky" href="#" target="_blank" rel="noopener noreferrer">Bluesky</a>
