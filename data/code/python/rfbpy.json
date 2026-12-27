@@ -4,10 +4,10 @@
     "link": "https://github.com/msperlin/rfbpy",
     "github_link": "https://github.com/msperlin/rfbpy",
     "pypi_link": "https://pypi.org/project/rfbpy/",
-    "number_of_downloads": 231,
-    "downloads_last_month": 231,
-    "total_downloads": 731,
-    "updated_at": "2026-12-20 07:29:10",
+    "number_of_downloads": 191,
+    "downloads_last_month": 191,
+    "total_downloads": 750,
+    "updated_at": "2026-12-27 08:03:02",
     "history": [
         {
             "date": "2026-11",
@@ -16,8 +16,8 @@
         },
         {
             "date": "2026-12",
-            "downloads_last_month": 231,
-            "total_downloads": 731
+            "downloads_last_month": 191,
+            "total_downloads": 750
         }
     ],
     "github_repo": "msperlin/rfbpy",
